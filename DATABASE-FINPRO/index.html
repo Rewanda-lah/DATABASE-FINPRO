@@ -55,7 +55,16 @@
           <button class="nav-item active" data-view="dashboard">Dashboard</button>
           <button class="nav-item" data-view="inventory">Inventory</button>
           <button class="nav-item" data-view="sales">Sales</button>
+          <button class="nav-item" data-view="admin-payments">Pembayaran</button>
           <button class="nav-item" data-view="reports">Reports</button>
+        </nav>
+
+        <nav class="customer-nav" aria-label="Navigasi customer">
+          <button class="nav-item active" data-view="customer">Belanja</button>
+          <button class="nav-item customer-payments-link" data-view="payments">
+            Pembayaran Belum Lunas
+            <span id="unpaidPaymentCount" class="unpaid-payment-count">0</span>
+          </button>
         </nav>
 
         <div class="sidebar-card">
@@ -87,9 +96,6 @@
             <div class="search-wrap">
               <span>⌕</span>
               <input id="searchInput" type="search" placeholder="Cari obat atau kategori" />
-            </div>
-            <div class="topbar-actions">
-              <button id="addMedicineBtn" class="primary-btn">+ Obat Baru</button>
             </div>
           </div>
         </header>
@@ -195,28 +201,6 @@
             </div>
           </div>
 
-          <div class="receipt-section">
-            <div class="panel receipt-panel">
-              <div class="panel-header">
-                <div>
-                  <p class="section-label">Receipt</p>
-                  <h3>Struk Pembelian</h3>
-                </div>
-              </div>
-
-              <div class="receipt-grid">
-                <div class="receipt-card conventional">
-                  <h4>Struk Konvensional</h4>
-                  <div id="receiptConventional" class="receipt-output"></div>
-                </div>
-
-                <div class="receipt-card digital">
-                  <h4>Struk Digital</h4>
-                  <div id="receiptDigital" class="receipt-output"></div>
-                </div>
-              </div>
-            </div>
-          </div>
         </section>
 
         <section class="page-section" data-page="inventory">
@@ -227,6 +211,7 @@
                 <h3>Inventory Management</h3>
               </div>
               <div class="inventory-actions">
+                <button id="addMedicineBtn" class="primary-btn" type="button">+ Obat Baru</button>
                 <button id="restockBtn" class="secondary-btn">+ Restok</button>
                 <button id="saleBtn" class="secondary-btn">- Penjualan</button>
               </div>
@@ -249,6 +234,20 @@
                 <tbody id="inventoryTableBody"></tbody>
               </table>
             </div>
+          </div>
+        </section>
+
+        <section class="page-section" data-page="admin-payments">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <p class="section-label">Customer</p>
+                <h3>Konfirmasi Pembayaran</h3>
+              </div>
+              <button id="refreshAdminPaymentsBtn" class="secondary-btn" type="button">Muat ulang</button>
+            </div>
+            <p id="adminPaymentsMessage" class="payment-message" aria-live="polite"></p>
+            <div id="adminPaymentOrders" class="admin-payment-orders"></div>
           </div>
         </section>
 
@@ -315,15 +314,6 @@
                 </div>
               </div>
 
-              <div class="panel">
-                <div class="panel-header">
-                  <div>
-                    <p class="section-label">Receipt</p>
-                    <h3>Preview Struk</h3>
-                  </div>
-                </div>
-                <div id="saleReceiptPreview" class="receipt-output"></div>
-              </div>
             </div>
           </div>
         </section>
@@ -356,11 +346,11 @@
               <div class="customer-form-grid">
                 <label>
                   <span>Nama Customer</span>
-                  <input id="customerPortalName" type="text" placeholder="Budi" />
+                  <input id="customerPortalName" type="text" maxlength="100" autocomplete="name" placeholder="Budi" required />
                 </label>
                 <label>
                   <span>No. HP</span>
-                  <input id="customerPortalPhone" type="text" placeholder="0812xxxx" />
+                  <input id="customerPortalPhone" type="tel" inputmode="numeric" pattern="[0-9]{7,15}" minlength="7" maxlength="15" autocomplete="tel" placeholder="08123456789" required />
                 </label>
               </div>
 
@@ -387,6 +377,8 @@
                 <select id="customerHistoryFilter">
                   <option value="all">Semua</option>
                   <option value="Sudah Dibayar">Sudah Dibayar</option>
+                  <option value="Menunggu Pembayaran">Menunggu Pembayaran</option>
+                  <option value="Menunggu Konfirmasi">Menunggu Konfirmasi</option>
                   <option value="Diproses">Diproses</option>
                   <option value="Dikirim">Dikirim</option>
                   <option value="Selesai">Selesai</option>
@@ -394,6 +386,20 @@
               </label>
             </div>
             <div id="customerPurchaseHistoryList" class="customer-purchase-history"></div>
+          </div>
+        </section>
+
+        <section class="page-section" data-page="payments">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <p class="section-label">Customer</p>
+                <h3>Pembayaran Belum Lunas</h3>
+              </div>
+              <button id="refreshCustomerPaymentsBtn" class="secondary-btn" type="button">Muat ulang</button>
+            </div>
+            <p id="customerPaymentsMessage" class="payment-message" aria-live="polite"></p>
+            <div id="customerPaymentOrders" class="customer-payment-orders"></div>
           </div>
         </section>
 
@@ -411,7 +417,8 @@
                   <span class="checkout-icon">◉</span>
                   <strong>Delivery Address</strong>
                 </div>
-                <textarea id="checkoutAddress" rows="4" placeholder="Masukkan alamat pengiriman lengkap"></textarea>
+                <textarea id="checkoutAddress" rows="4" maxlength="500" placeholder="Masukkan alamat pengiriman lengkap" required></textarea>
+                <p id="checkoutMessage" class="payment-message" aria-live="polite"></p>
               </div>
 
               <div class="checkout-section">
@@ -699,20 +706,20 @@
               <input id="medicineStock" type="number" min="0" placeholder="50" required />
             </label>
             <label>
-              <span>Harga Pokok (HPP)</span>
-              <input id="medicineCostPrice" type="number" min="0" step="100" placeholder="3200" required />
-            </label>
-            <label>
-              <span>Harga</span>
-              <input id="medicinePrice" type="number" min="0" step="100" placeholder="8500" required />
-            </label>
-            <label>
               <span>Status</span>
               <select id="medicineStatus">
                 <option value="Tersedia">Tersedia</option>
                 <option value="Stok Rendah">Stok Rendah</option>
                 <option value="Habis">Habis</option>
               </select>
+            </label>
+            <label>
+              <span>Harga Awal / Beli</span>
+              <input id="medicineCostPrice" type="number" min="0" step="100" placeholder="6000" required />
+            </label>
+            <label>
+              <span>Harga Jual</span>
+              <input id="medicinePrice" type="number" min="0" step="100" placeholder="8500" required />
             </label>
           </div>
 
@@ -724,6 +731,6 @@
       </div>
     </div>
 
-    <script src="script.js"></script>
+    <script type="module" src="script.js"></script>
   </body>
 </html>

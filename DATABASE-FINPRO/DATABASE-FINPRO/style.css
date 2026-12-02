@@ -424,7 +424,6 @@ body[data-role="customer"] .topbar {
 .log-panel,
 .panel-wide,
 .inventory-panel,
-.receipt-panel,
 .report-list {
   margin-top: 22px;
 }
@@ -524,9 +523,7 @@ body[data-role="customer"] .topbar {
   flex-wrap: wrap;
 }
 
-.receipt-section {
-  margin-top: 22px;
-}
+
 
 .receipt-grid {
   display: grid;

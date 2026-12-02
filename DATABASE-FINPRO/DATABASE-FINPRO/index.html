@@ -96,7 +96,6 @@
             </div>
             <div class="topbar-actions">
               <button id="logoutBtn" class="secondary-btn" type="button">Logout</button>
-              <button id="addMedicineBtn" class="primary-btn">+ Obat Baru</button>
             </div>
           </div>
         </header>
@@ -202,28 +201,6 @@
             </div>
           </div>
 
-          <div class="receipt-section">
-            <div class="panel receipt-panel">
-              <div class="panel-header">
-                <div>
-                  <p class="section-label">Receipt</p>
-                  <h3>Struk Pembelian</h3>
-                </div>
-              </div>
-
-              <div class="receipt-grid">
-                <div class="receipt-card conventional">
-                  <h4>Struk Konvensional</h4>
-                  <div id="receiptConventional" class="receipt-output"></div>
-                </div>
-
-                <div class="receipt-card digital">
-                  <h4>Struk Digital</h4>
-                  <div id="receiptDigital" class="receipt-output"></div>
-                </div>
-              </div>
-            </div>
-          </div>
         </section>
 
         <section class="page-section" data-page="inventory">
@@ -234,6 +211,7 @@
                 <h3>Inventory Management</h3>
               </div>
               <div class="inventory-actions">
+                <button id="addMedicineBtn" class="primary-btn" type="button">+ Obat Baru</button>
                 <button id="restockBtn" class="secondary-btn">+ Restok</button>
                 <button id="saleBtn" class="secondary-btn">- Penjualan</button>
               </div>
@@ -286,15 +264,6 @@
               </form>
             </div>
 
-            <div class="panel">
-              <div class="panel-header">
-                <div>
-                  <p class="section-label">Receipt</p>
-                  <h3>Preview Struk</h3>
-                </div>
-              </div>
-              <div id="saleReceiptPreview" class="receipt-output"></div>
-            </div>
           </div>
         </section>
 
@@ -444,16 +413,20 @@
               <input id="medicineStock" type="number" min="0" placeholder="50" required />
             </label>
             <label>
-              <span>Harga</span>
-              <input id="medicinePrice" type="number" min="0" step="100" placeholder="8500" required />
-            </label>
-            <label>
               <span>Status</span>
               <select id="medicineStatus">
                 <option value="Tersedia">Tersedia</option>
                 <option value="Stok Rendah">Stok Rendah</option>
                 <option value="Habis">Habis</option>
               </select>
+            </label>
+            <label>
+              <span>Harga Awal / Beli</span>
+              <input id="medicineCostPrice" type="number" min="0" step="100" placeholder="6000" required />
+            </label>
+            <label>
+              <span>Harga Jual</span>
+              <input id="medicinePrice" type="number" min="0" step="100" placeholder="8500" required />
             </label>
           </div>
 

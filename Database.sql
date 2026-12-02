@@ -28,14 +28,6 @@ CREATE TABLE obat (
     FOREIGN KEY (id_kategori) REFERENCES kategori_obat(id_kategori)
 );
 
-CREATE TABLE pemasok (
-    id_pemasok   CHAR(4)      NOT NULL,
-    nama_pemasok VARCHAR(80)  NOT NULL,
-    alamat       VARCHAR(120),
-    no_telepon   VARCHAR(20),
-    PRIMARY KEY (id_pemasok)
-);
-
 CREATE TABLE karyawan (
     id_karyawan   CHAR(4)      NOT NULL,
     nama_karyawan VARCHAR(60)  NOT NULL,
@@ -54,13 +46,11 @@ CREATE TABLE pelanggan (
 
 CREATE TABLE pembelian (
     id_pembelian      CHAR(4)       NOT NULL,
-    id_pemasok        CHAR(4)       NOT NULL,
     id_karyawan       CHAR(4)       NOT NULL,
     no_faktur         VARCHAR(20)   NOT NULL UNIQUE,
     tanggal_pembelian DATE          NOT NULL,
     total_pembelian   DECIMAL(12,2) NOT NULL DEFAULT 0,
     PRIMARY KEY (id_pembelian),
-    FOREIGN KEY (id_pemasok)  REFERENCES pemasok(id_pemasok),
     FOREIGN KEY (id_karyawan) REFERENCES karyawan(id_karyawan)
 );
 
@@ -161,11 +151,6 @@ INSERT INTO obat (id_obat, nomor_izin_edar, nama_generik, merek, id_kategori, be
 INSERT INTO obat (id_obat, nomor_izin_edar, nama_generik, merek, id_kategori, bentuk_sediaan, kekuatan, produsen, satuan, harga_jual, stok_minimum) VALUES ('OB007', 'DUMMY-NIE-007', 'Cetirizine', 'Cetirizine Generik', 'K006', 'Tablet', '10 mg', 'Kimia Farma', 'Strip', 7000, 20);
 INSERT INTO obat (id_obat, nomor_izin_edar, nama_generik, merek, id_kategori, bentuk_sediaan, kekuatan, produsen, satuan, harga_jual, stok_minimum) VALUES ('OB008', 'DUMMY-NIE-008', 'Oralit', 'Oralit', 'K003', 'Serbuk', '4,1 g', 'Indofarma', 'Sachet', 2500, 30);
 
--- pemasok
-INSERT INTO pemasok (id_pemasok, nama_pemasok, alamat, no_telepon) VALUES ('S001', 'PBF Mitra Sehat Malang', 'Jl. Contoh No. 10, Malang', '0341-000101');
-INSERT INTO pemasok (id_pemasok, nama_pemasok, alamat, no_telepon) VALUES ('S002', 'PT Sumber Farma Jatim', 'Jl. Contoh No. 25, Surabaya', '031-000202');
-INSERT INTO pemasok (id_pemasok, nama_pemasok, alamat, no_telepon) VALUES ('S003', 'CV Medika Prima', 'Jl. Contoh No. 7, Malang', '0341-000303');
-
 -- karyawan
 INSERT INTO karyawan (id_karyawan, nama_karyawan, jabatan, no_telepon) VALUES ('E001', 'Dewi Lestari', 'Apoteker Penanggung Jawab', '081200000001');
 INSERT INTO karyawan (id_karyawan, nama_karyawan, jabatan, no_telepon) VALUES ('E002', 'Budi Santoso', 'Asisten Apoteker', '081200000002');
@@ -178,10 +163,10 @@ INSERT INTO pelanggan (id_pelanggan, nama_pelanggan, no_telepon, alamat) VALUES 
 INSERT INTO pelanggan (id_pelanggan, nama_pelanggan, no_telepon, alamat) VALUES ('C004', 'Hendra Wijaya', '081300000004', 'Malang');
 
 -- pembelian
-INSERT INTO pembelian (id_pembelian, id_pemasok, id_karyawan, no_faktur, tanggal_pembelian, total_pembelian) VALUES ('P001', 'S001', 'E001', 'F-2606-001', '2026-06-10', 820000);
-INSERT INTO pembelian (id_pembelian, id_pemasok, id_karyawan, no_faktur, tanggal_pembelian, total_pembelian) VALUES ('P002', 'S002', 'E001', 'F-2607-014', '2026-07-15', 1420000);
-INSERT INTO pembelian (id_pembelian, id_pemasok, id_karyawan, no_faktur, tanggal_pembelian, total_pembelian) VALUES ('P003', 'S001', 'E002', 'F-2609-003', '2026-09-01', 991000);
-INSERT INTO pembelian (id_pembelian, id_pemasok, id_karyawan, no_faktur, tanggal_pembelian, total_pembelian) VALUES ('P004', 'S003', 'E002', 'F-2610-007', '2026-10-05', 288000);
+INSERT INTO pembelian (id_pembelian, id_karyawan, no_faktur, tanggal_pembelian, total_pembelian) VALUES ('P001', 'E001', 'F-2606-001', '2026-06-10', 820000);
+INSERT INTO pembelian (id_pembelian, id_karyawan, no_faktur, tanggal_pembelian, total_pembelian) VALUES ('P002', 'E001', 'F-2607-014', '2026-07-15', 1420000);
+INSERT INTO pembelian (id_pembelian, id_karyawan, no_faktur, tanggal_pembelian, total_pembelian) VALUES ('P003', 'E002', 'F-2609-003', '2026-09-01', 991000);
+INSERT INTO pembelian (id_pembelian, id_karyawan, no_faktur, tanggal_pembelian, total_pembelian) VALUES ('P004', 'E002', 'F-2610-007', '2026-10-05', 288000);
 
 -- detail_pembelian
 INSERT INTO detail_pembelian (id_detail_pembelian, id_pembelian, id_obat, jumlah, harga_beli) VALUES ('D0001', 'P001', 'OB001', 200, 3200);
@@ -304,14 +289,6 @@ JOIN obat o ON o.id_obat = dp.id_obat
 GROUP BY o.id_obat, o.merek
 ORDER BY total_terjual DESC;
 
--- 6. Rekap pembelian per pemasok
-SELECT s.nama_pemasok, COUNT(p.id_pembelian) AS jumlah_faktur,
-       SUM(p.total_pembelian) AS total_pembelian
-FROM pemasok s
-LEFT JOIN pembelian p ON p.id_pemasok = s.id_pemasok
-GROUP BY s.id_pemasok, s.nama_pemasok
-ORDER BY total_pembelian DESC;
-
 -- 7. Laporan kerugian akibat obat kedaluwarsa dan dimusnahkan
 SELECT m.id_pemusnahan, v.merek, v.no_batch, m.tanggal_pemusnahan, m.jumlah,
        m.jumlah * v.harga_beli AS nilai_kerugian
@@ -344,3 +321,29 @@ SELECT DATE_FORMAT(tanggal_penjualan, '%Y-%m') AS periode,
 FROM penjualan
 GROUP BY YEAR(tanggal_penjualan), MONTH(tanggal_penjualan)
 ORDER BY YEAR(tanggal_penjualan) DESC, MONTH(tanggal_penjualan) DESC;
+
+-- 10. Rekap omzet, HPP, laba, margin, dan unit per bulan untuk filter laporan
+SET @tanggal_mulai = '2026-01-01';
+SET @tanggal_selesai = '2026-12-31';
+SET @id_kategori_filter = NULL;
+
+SELECT DATE_FORMAT(p.tanggal_penjualan, '%Y-%m') AS periode,
+       COUNT(DISTINCT p.id_penjualan) AS jumlah_transaksi,
+       SUM(dj.jumlah * dj.harga_satuan) AS total_pendapatan,
+       SUM(dj.jumlah * dp.harga_beli) AS modal_hpp,
+       SUM(dj.jumlah * (dj.harga_satuan - dp.harga_beli)) AS laba_kotor,
+       ROUND(
+           100 * SUM(dj.jumlah * (dj.harga_satuan - dp.harga_beli))
+               / NULLIF(SUM(dj.jumlah * dj.harga_satuan), 0),
+           2
+       ) AS margin_kotor_persen,
+       SUM(dj.jumlah) AS unit_terjual
+FROM penjualan p
+JOIN detail_penjualan dj ON dj.id_penjualan = p.id_penjualan
+JOIN batch_obat b ON b.id_batch = dj.id_batch
+JOIN detail_pembelian dp ON dp.id_detail_pembelian = b.id_detail_pembelian
+JOIN obat o ON o.id_obat = dp.id_obat
+WHERE p.tanggal_penjualan BETWEEN @tanggal_mulai AND @tanggal_selesai
+  AND (@id_kategori_filter IS NULL OR o.id_kategori = @id_kategori_filter)
+GROUP BY YEAR(p.tanggal_penjualan), MONTH(p.tanggal_penjualan)
+ORDER BY YEAR(p.tanggal_penjualan) DESC, MONTH(p.tanggal_penjualan) DESC;

@@ -4,6 +4,7 @@
   logs: "smart-medicine-inventory-log",
   customerPurchases: "smart-medicine-customer-purchases",
   auth: "smart-medicine-auth-session",
+  paymentCredentials: "finpro-customer-payment-credentials",
 };
 
 const seedMedicines = [
@@ -73,8 +74,6 @@ const modalTitle = document.getElementById("modalTitle");
 const closeModalBtn = document.getElementById("closeModalBtn");
 const cancelBtn = document.getElementById("cancelBtn");
 const searchInput = document.getElementById("searchInput");
-const receiptConventional = document.getElementById("receiptConventional");
-const receiptDigital = document.getElementById("receiptDigital");
 const saleForm = document.getElementById("saleForm");
 const saleMedicineSelect = document.getElementById("saleMedicineSelect");
 const saleQuantity = document.getElementById("saleQuantity");
@@ -84,7 +83,6 @@ const customerPhone = document.getElementById("customerPhone");
 const adminCartList = document.getElementById("adminCartList");
 const saleCartTotal = document.getElementById("saleCartTotal");
 const clearSaleCartBtn = document.getElementById("clearSaleCartBtn");
-const saleReceiptPreview = document.getElementById("saleReceiptPreview");
 const customerSearch = document.getElementById("customerSearch");
 const customerProductList = document.getElementById("customerProductList");
 const customerCartItems = document.getElementById("customerCartItems");
@@ -93,6 +91,12 @@ const customerPortalName = document.getElementById("customerPortalName");
 const customerPortalPhone = document.getElementById("customerPortalPhone");
 const customerHistoryFilter = document.getElementById("customerHistoryFilter");
 const customerPurchaseHistoryList = document.getElementById("customerPurchaseHistoryList");
+const customerPaymentOrders = document.getElementById("customerPaymentOrders");
+const customerPaymentsMessage = document.getElementById("customerPaymentsMessage");
+const unpaidPaymentCount = document.getElementById("unpaidPaymentCount");
+const adminPaymentOrdersList = document.getElementById("adminPaymentOrders");
+const adminPaymentsMessage = document.getElementById("adminPaymentsMessage");
+const checkoutMessage = document.getElementById("checkoutMessage");
 const customerCheckoutBtn = document.getElementById("customerCheckoutBtn");
 const checkoutModal = document.getElementById("checkoutModal");
 const checkoutAddress = document.getElementById("checkoutAddress");
@@ -170,6 +174,9 @@ if (transactionsNeedMigration) {
   saveState(STORAGE_KEYS.sales, transactions);
 }
 let customerPurchaseHistory = loadState(STORAGE_KEYS.customerPurchases, []);
+let paymentCredentials = loadPaymentCredentials();
+let customerOrders = [];
+let adminOrders = [];
 let inventoryLogs = loadState(STORAGE_KEYS.logs, seedLogs);
 let currentReceipt = transactions[0] || null;
 let customerCart = [];
@@ -196,6 +203,80 @@ function loadState(key, fallback) {
 
 function saveState(key, data) {
   localStorage.setItem(key, JSON.stringify(data));
+}
+
+function loadPaymentCredentials() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.paymentCredentials) || "[]");
+    return Array.isArray(saved)
+      ? saved.filter((entry) => entry && typeof entry.orderId === "string" && typeof entry.token === "string")
+      : [];
+  } catch (error) {
+    console.error("Gagal memuat kredensial pembayaran customer.", error);
+    return [];
+  }
+}
+
+async function apiRequest(path, options = {}) {
+  const request = {
+    method: options.method || "GET",
+    credentials: "same-origin",
+    headers: {},
+  };
+  if (options.body !== undefined) {
+    request.headers["Content-Type"] = "application/json";
+    request.body = JSON.stringify(options.body);
+  }
+
+  const response = await fetch(path, request);
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    throw new Error("API backend tidak aktif. Jalankan `npm run dev` dari folder aplikasi, bukan `npm run dev:vite`.");
+  }
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error("Respons server tidak valid.");
+  }
+  if (!response.ok) {
+    const error = new Error(payload.error || `Permintaan gagal (${response.status}).`);
+    error.status = response.status;
+    throw error;
+  }
+  return payload;
+}
+
+function mapMedicineFromApi(medicine) {
+  return {
+    id: Number(medicine.id),
+    name: medicine.name,
+    category: medicine.category,
+    entryDate: medicine.entryDate || medicine.entry_date,
+    stock: Number(medicine.stock),
+    costPrice: Number(medicine.costPrice ?? medicine.cost_price),
+    price: Number(medicine.price ?? medicine.sale_price),
+    expiry: medicine.expiry || medicine.expiry_date,
+    status: medicine.status,
+  };
+}
+
+async function loadMedicinesFromApi() {
+  const result = await apiRequest("/api/medicines");
+  if (!Array.isArray(result.medicines)) throw new Error("Data inventory dari server tidak valid.");
+  medicines = result.medicines.map(mapMedicineFromApi);
+  saveState(STORAGE_KEYS.medicines, medicines);
+  renderAll();
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
 }
 
 function formatCurrency(value) {
@@ -279,8 +360,8 @@ function renderLowStock() {
     .map(
       (item) => `
         <div class="alert-item">
-          <h4>${item.name}</h4>
-          <p>Sisa stok: <strong>${item.stock}</strong> pcs • ${item.category}</p>
+          <h4>${escapeHtml(item.name)}</h4>
+          <p>Sisa stok: <strong>${Number(item.stock)}</strong> pcs • ${escapeHtml(item.category)}</p>
         </div>
       `
     )
@@ -294,13 +375,13 @@ function renderInventoryTable() {
     .map(
       (item) => `
         <tr>
-          <td>${item.name}</td>
-          <td>${item.category}</td>
-          <td>${formatDate(item.entryDate)}</td>
-          <td>${formatDate(item.expiry)}</td>
-          <td>${item.stock}</td>
+          <td>${escapeHtml(item.name)}</td>
+          <td>${escapeHtml(item.category)}</td>
+          <td>${escapeHtml(formatDate(item.entryDate))}</td>
+          <td>${escapeHtml(formatDate(item.expiry))}</td>
+          <td>${Number(item.stock)}</td>
           <td>${formatCurrency(item.price)}</td>
-          <td><span class="status-pill ${getStatusClass(item.status)}">${item.status}</span></td>
+          <td><span class="status-pill ${getStatusClass(item.status)}">${escapeHtml(item.status)}</span></td>
           <td>
             <div class="row-actions">
               <button class="action-btn edit-btn" data-action="edit" data-id="${item.id}">Edit</button>
@@ -325,11 +406,11 @@ function renderInventoryLogs() {
     .map(
       (log) => `
         <tr>
-          <td>${formatDate(log.date)}</td>
+          <td>${escapeHtml(formatDate(log.date))}</td>
           <td>${log.type === "in" ? "Masuk" : "Keluar"}</td>
-          <td>${log.medicineName}</td>
-          <td>${log.qty}</td>
-          <td>${log.note || "-"}</td>
+          <td>${escapeHtml(log.medicineName)}</td>
+          <td>${Number(log.qty)}</td>
+          <td>${escapeHtml(log.note || "-")}</td>
         </tr>
       `
     )
@@ -402,8 +483,8 @@ function renderSalesHistory(reportRows) {
       ({ sale, date, revenue }) => `
         <tr>
           <td>${formatDate(date)}</td>
-          <td>${sale.customer || "Umum"}</td>
-          <td>${sale.id || "-"}</td>
+          <td>${escapeHtml(sale.customer || "Umum")}</td>
+          <td>${escapeHtml(sale.id || "-")}</td>
           <td>${formatCurrency(revenue)}</td>
         </tr>
       `
@@ -626,10 +707,10 @@ function renderCustomerProducts() {
       return `
         <article class="customer-product-card ${disabled ? "sold-out" : ""}">
           <div class="product-info">
-            <strong>${item.name}</strong>
-            <span>${item.category}</span>
-            <small>Expired: ${formatDate(item.expiry)}</small>
-            <small>Stok: ${item.stock}</small>
+            <strong>${escapeHtml(item.name)}</strong>
+            <span>${escapeHtml(item.category)}</span>
+            <small>Expired: ${escapeHtml(formatDate(item.expiry))}</small>
+            <small>Stok: ${Number(item.stock)}</small>
           </div>
           <div class="product-meta">
             <span>${formatCurrency(item.price)}</span>
@@ -655,7 +736,7 @@ function renderCustomerCart() {
       (item) => `
         <div class="cart-item">
           <div>
-            <strong>${item.name}</strong>
+            <strong>${escapeHtml(item.name)}</strong>
             <small>${formatCurrency(item.price)} / pcs</small>
           </div>
           <div class="cart-item-actions">
@@ -679,10 +760,44 @@ function getPurchaseStatusLabel(purchase) {
 function getPurchaseStatusClass(status) {
   const normalized = (status || "Sudah Dibayar").toLowerCase();
   if (normalized.includes("dibayar") || normalized.includes("lunas")) return "status-paid";
+  if (normalized.includes("menunggu")) return "status-processing";
+  if (normalized.includes("dibatalkan")) return "status-processing";
   if (normalized.includes("diproses") || normalized.includes("proses")) return "status-processing";
   if (normalized.includes("dikirim")) return "status-shipping";
   if (normalized.includes("selesai")) return "status-complete";
   return "status-paid";
+}
+
+function mapOrderToReceipt(order) {
+  const paymentStatus = order.payment_status === "paid"
+    ? "Sudah Dibayar"
+    : order.payment_status === "reported_paid"
+      ? "Menunggu Konfirmasi"
+      : order.payment_status === "cancelled"
+        ? "Dibatalkan"
+        : "Menunggu Pembayaran";
+
+  return {
+    id: order.order_code,
+    date: String(order.created_at || "").slice(0, 10),
+    customer: order.customer_name + (order.customer_phone ? ` (${order.customer_phone})` : ""),
+    total: Number(order.total_amount),
+    shippingMethod: order.shipping_method,
+    paymentMethod: order.payment_method,
+    deliveryAddress: order.delivery_address,
+    items: (order.items || []).map((item) => ({
+      name: item.medicine_name,
+      category: "",
+      qty: Number(item.quantity),
+      unitPrice: Number(item.unit_price),
+      unitCost: Number(item.unit_cost),
+      expiry: item.expiry_date,
+      subtotal: Number(item.line_total),
+    })),
+    status: paymentStatus,
+    paymentStatus,
+    deliveryStatus: order.delivery_status,
+  };
 }
 
 function renderCustomerPurchaseHistory() {
@@ -691,13 +806,14 @@ function renderCustomerPurchaseHistory() {
   const selectedStatus = customerHistoryFilter ? customerHistoryFilter.value : "all";
   const customerNameFilter = (customerPortalName && customerPortalName.value.trim().toLowerCase()) || "";
 
-  let purchases = customerPurchaseHistory.filter((purchase) => {
+  const localPurchases = customerPurchaseHistory.filter((purchase) => {
     const customerText = (purchase.customer || "").toLowerCase();
     if (customerNameFilter && customerNameFilter !== "customer" && !customerText.includes(customerNameFilter)) {
       return false;
     }
     return true;
   });
+  let purchases = [...customerOrders.map(mapOrderToReceipt), ...localPurchases];
 
   if (selectedStatus !== "all") {
     purchases = purchases.filter((purchase) => {
@@ -721,19 +837,162 @@ function renderCustomerPurchaseHistory() {
         <div class="purchase-history-item">
           <div class="purchase-history-main">
             <div>
-              <strong>${purchase.id}</strong>
-              <span>${formatDate(purchase.date)} • ${purchase.paymentMethod}</span>
+              <strong>${escapeHtml(purchase.id)}</strong>
+              <span>${formatDate(purchase.date)} • ${escapeHtml(purchase.paymentMethod)}</span>
             </div>
-            <span class="purchase-status ${getPurchaseStatusClass(status)}">${status}</span>
+            <span class="purchase-status ${getPurchaseStatusClass(status)}">${escapeHtml(status)}</span>
           </div>
           <div class="purchase-history-meta">
-            <small>${purchase.items.length} item • ${purchase.shippingMethod}</small>
-            <button class="secondary-btn history-btn" data-history-id="${purchase.id}" type="button">Lihat struk</button>
+            <small>${purchase.items.length} item • ${escapeHtml(purchase.shippingMethod)}</small>
+            <button class="secondary-btn history-btn" data-history-id="${escapeHtml(purchase.id)}" type="button">Lihat struk</button>
           </div>
         </div>
       `;
     })
     .join("");
+}
+
+function formatTimestamp(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
+function renderCustomerPayments() {
+  if (!customerPaymentOrders) return;
+  const pendingOrders = customerOrders.filter((order) => !["paid", "cancelled"].includes(order.payment_status));
+  if (unpaidPaymentCount) unpaidPaymentCount.textContent = String(pendingOrders.length);
+
+  if (!pendingOrders.length) {
+    customerPaymentOrders.innerHTML = '<div class="empty-state">Tidak ada pembayaran yang belum lunas.</div>';
+    return;
+  }
+
+  customerPaymentOrders.innerHTML = pendingOrders.map((order) => {
+    const isReported = order.payment_status === "reported_paid";
+    const status = isReported ? "Menunggu konfirmasi admin" : "Belum lunas";
+    const paymentInstructions = order.payment_method === "Cash"
+      ? "Bayar tunai kepada kurir saat pesanan diterima."
+      : "Hubungi admin apotek untuk mendapatkan instruksi pembayaran manual.";
+    const items = (order.items || []).map((item) => `
+      <li>${escapeHtml(item.medicine_name)} × ${Number(item.quantity)} — ${formatCurrency(Number(item.line_total))}</li>
+    `).join("");
+    const credential = paymentCredentials.find((entry) => entry.orderId === order.id);
+
+    return `
+      <article class="payment-order-card">
+        <div class="payment-order-heading">
+          <div>
+            <strong>${escapeHtml(order.order_code)}</strong>
+            <small>${formatTimestamp(order.created_at)}</small>
+          </div>
+          <span class="payment-status ${isReported ? "reported" : ""}">${status}</span>
+        </div>
+        <ul class="payment-order-items">${items}</ul>
+        <div class="payment-order-meta">
+          <span>Pengiriman: ${escapeHtml(order.shipping_method)}</span>
+          <span>Metode: ${escapeHtml(order.payment_method)}</span>
+        </div>
+        <p class="payment-instructions">${paymentInstructions}</p>
+        <p class="payment-address">${escapeHtml(order.delivery_address)}</p>
+        <div class="payment-order-total">
+          <span>Total termasuk ongkir</span>
+          <strong>${formatCurrency(Number(order.total_amount))}</strong>
+        </div>
+        ${!isReported && credential ? `<button class="primary-btn" data-report-payment="${escapeHtml(order.id)}" type="button">Saya sudah membayar</button>` : ""}
+      </article>
+    `;
+  }).join("");
+}
+
+async function loadCustomerPayments() {
+  if (!customerPaymentOrders) return;
+  if (customerPaymentsMessage) customerPaymentsMessage.textContent = "";
+  try {
+    const orders = [];
+    const tokens = paymentCredentials.map((entry) => entry.token);
+    for (let index = 0; index < tokens.length; index += 50) {
+      const result = await apiRequest("/api/customer/payments", {
+        method: "POST",
+        body: { action: "list", tokens: tokens.slice(index, index + 50) },
+      });
+      if (Array.isArray(result.orders)) orders.push(...result.orders);
+    }
+    customerOrders = orders;
+    renderCustomerPayments();
+    renderCustomerPurchaseHistory();
+  } catch (error) {
+    console.error("Could not load customer payments:", error);
+    if (customerPaymentsMessage) customerPaymentsMessage.textContent = error.message || "Pembayaran tidak dapat dimuat.";
+  }
+}
+
+async function reportCustomerPayment(orderId) {
+  const credential = paymentCredentials.find((entry) => entry.orderId === orderId);
+  if (!credential) return;
+
+  try {
+    await apiRequest("/api/customer/payments", {
+      method: "POST",
+      body: { action: "reportPaid", orderId, paymentToken: credential.token },
+    });
+    await loadCustomerPayments();
+  } catch (error) {
+    console.error("Could not report customer payment:", error);
+    if (customerPaymentsMessage) customerPaymentsMessage.textContent = error.message || "Status pembayaran tidak dapat diperbarui.";
+  }
+}
+
+function renderAdminPayments() {
+  if (!adminPaymentOrdersList) return;
+  if (!adminOrders.length) {
+    adminPaymentOrdersList.innerHTML = '<div class="empty-state">Tidak ada pembayaran yang menunggu konfirmasi.</div>';
+    return;
+  }
+
+  adminPaymentOrdersList.innerHTML = adminOrders.map((order) => {
+    const isReported = order.payment_status === "reported_paid";
+    return `
+      <article class="admin-payment-order">
+        <div>
+          <strong>${escapeHtml(order.order_code)}</strong>
+          <small>${escapeHtml(order.customer_name)} • ${escapeHtml(order.customer_phone)} • ${formatTimestamp(order.created_at)}</small>
+        </div>
+        <span>${isReported ? "Dilaporkan sudah dibayar" : "Belum lunas"}</span>
+        <strong>${formatCurrency(Number(order.total_amount))}</strong>
+        <button class="primary-btn" data-confirm-payment="${escapeHtml(order.id)}" type="button">Konfirmasi lunas</button>
+      </article>
+    `;
+  }).join("");
+}
+
+async function loadAdminPayments() {
+  if (!adminPaymentOrdersList) return;
+  if (adminPaymentsMessage) adminPaymentsMessage.textContent = "";
+  try {
+    const result = await apiRequest("/api/admin/payments");
+    adminOrders = Array.isArray(result.orders) ? result.orders : [];
+    renderAdminPayments();
+  } catch (error) {
+    console.error("Could not load admin payments:", error);
+    if (adminPaymentsMessage) adminPaymentsMessage.textContent = error.message || "Pembayaran tidak dapat dimuat.";
+  }
+}
+
+async function confirmAdminPayment(orderId) {
+  try {
+    await apiRequest("/api/admin/payments", {
+      method: "PATCH",
+      body: { orderId },
+    });
+    await loadAdminPayments();
+  } catch (error) {
+    console.error("Could not confirm payment:", error);
+    if (adminPaymentsMessage) adminPaymentsMessage.textContent = error.message || "Pembayaran tidak dapat dikonfirmasi.";
+  }
 }
 
 function addCustomerCartItem(medicineId) {
@@ -809,7 +1068,7 @@ function renderCheckoutOrderPreview() {
         <div class="checkout-order-item">
           <div class="checkout-mini-badge">+</div>
           <div class="checkout-order-copy">
-            <strong>${item.name}</strong>
+            <strong>${escapeHtml(item.name)}</strong>
             <small>${item.qty} item • ${formatCurrency(item.price * item.qty)}</small>
           </div>
           <span class="checkout-order-qty">x${item.qty}</span>
@@ -844,12 +1103,8 @@ function openCheckoutModal() {
   }
 
   closeReceiptModal();
-
-  const defaultAddress = (customerPortalName && customerPortalName.value.trim())
-    ? `Jl. ${customerPortalName.value.trim()} No. 12, Kelurahan Sehat, Kecamatan Medika, Jakarta Pusat`
-    : "Jl. Mawar No. 12, Kelurahan Sehat, Kecamatan Medika, Jakarta Pusat";
-
-  checkoutAddress.value = defaultAddress;
+  checkoutAddress.value = "";
+  if (checkoutMessage) checkoutMessage.textContent = "";
   renderCheckoutOrderPreview();
   updateCheckoutSummary();
   checkoutModal.classList.remove("hidden");
@@ -870,70 +1125,75 @@ function handleCustomerCheckout() {
   openCheckoutModal();
 }
 
-function finalizeCustomerCheckout() {
-  const customerNameValue = (customerPortalName && customerPortalName.value.trim()) || "Umum";
+async function finalizeCustomerCheckout() {
+  const customerNameValue = customerPortalName ? customerPortalName.value.trim() : "";
   const customerPhoneValue = customerPortalPhone ? customerPortalPhone.value.trim() : "";
   const shippingMethod = document.querySelector('input[name="shippingMethod"]:checked')?.value || "GoSend";
   const paymentMethod = document.querySelector('input[name="paymentMethod"]:checked')?.value || "Cash";
-  const deliveryAddress = checkoutAddress.value.trim() || "Alamat belum diisi";
+  const deliveryAddress = checkoutAddress.value.trim();
 
-  const items = customerCart.map((item) => {
-    const medicine = medicines.find((entry) => entry.id === item.id);
-    if (!medicine) return null;
-    return {
-      name: medicine.name,
-      category: medicine.category,
-      qty: item.qty,
-      unitPrice: medicine.price,
-      unitCost: hasValidCost(medicine.costPrice) ? Number(medicine.costPrice) : null,
-      expiry: medicine.expiry,
-      subtotal: item.qty * medicine.price,
-    };
-  }).filter(Boolean);
-
-  if (!items.length) {
-    alert("Keranjang tidak valid.");
+  if (!customerNameValue || customerNameValue.length > 100) {
+    if (checkoutMessage) checkoutMessage.textContent = "Nama customer wajib diisi (maksimal 100 karakter).";
+    return;
+  }
+  if (!/^\d{7,15}$/.test(customerPhoneValue)) {
+    if (checkoutMessage) checkoutMessage.textContent = "Nomor HP harus berisi 7–15 angka.";
+    return;
+  }
+  if (!deliveryAddress || deliveryAddress.length > 500) {
+    if (checkoutMessage) checkoutMessage.textContent = "Alamat pengiriman wajib diisi (maksimal 500 karakter).";
+    return;
+  }
+  if (!customerCart.length) {
+    if (checkoutMessage) checkoutMessage.textContent = "Keranjang masih kosong.";
     return;
   }
 
-  const subtotal = items.reduce((sum, item) => sum + item.subtotal, 0);
-  const shippingFee = getCheckoutShippingCost(shippingMethod);
-  const total = subtotal + shippingFee;
-  const sale = {
-    id: `TRX-${Date.now().toString().slice(-6)}`,
-    date: new Date().toISOString().slice(0, 10),
-    customer: customerNameValue + (customerPhoneValue ? ` (${customerPhoneValue})` : ""),
-    total,
-    shippingMethod,
-    paymentMethod,
-    deliveryAddress,
-    items,
-    status: "Sudah Dibayar",
-    paymentStatus: "Lunas",
-    deliveryStatus: "Diproses",
-  };
+  confirmCheckoutBtn.disabled = true;
+  if (checkoutMessage) checkoutMessage.textContent = "Memproses checkout...";
+  try {
+    const result = await apiRequest("/api/customer/checkout", {
+      method: "POST",
+      body: {
+        customerName: customerNameValue,
+        customerPhone: customerPhoneValue,
+        deliveryAddress,
+        shippingMethod,
+        paymentMethod,
+        items: customerCart.map((item) => ({ id: item.id, quantity: item.qty })),
+      },
+    });
 
-  transactions.unshift(sale);
-  customerPurchaseHistory.unshift(sale);
-  currentReceipt = sale;
+    if (!result.order?.id || !result.paymentToken) {
+      throw new Error("Server tidak mengembalikan informasi pembayaran.");
+    }
 
-  customerCart.forEach((item) => {
-    const medicine = medicines.find((entry) => entry.id === item.id);
-    if (!medicine) return;
-    medicine.stock = Math.max(0, Number(medicine.stock || 0) - item.qty);
-    medicine.status = recalcStatus(medicine.stock);
-    addInventoryLog("out", medicine.name, item.qty, `Pembelian customer ${customerNameValue} via ${shippingMethod}`);
-  });
+    paymentCredentials = paymentCredentials.filter((entry) => entry.orderId !== result.order.id);
+    paymentCredentials.unshift({ orderId: result.order.id, token: result.paymentToken });
+    localStorage.setItem(STORAGE_KEYS.paymentCredentials, JSON.stringify(paymentCredentials));
+    customerCart = [];
+    closeCheckoutModal();
+    renderAll();
 
-  saveState(STORAGE_KEYS.medicines, medicines);
-  saveState(STORAGE_KEYS.sales, transactions);
-  saveState(STORAGE_KEYS.customerPurchases, customerPurchaseHistory);
-  customerCart = [];
-  customerPortalName.value = "";
-  customerPortalPhone.value = "";
-  closeCheckoutModal();
-  renderAll();
-  openReceiptModal(sale);
+    let inventoryRefreshError = null;
+    try {
+      await loadMedicinesFromApi();
+    } catch (error) {
+      console.error("Inventory refresh after checkout failed:", error);
+      inventoryRefreshError = error;
+    }
+
+    showView("payments");
+    await loadCustomerPayments();
+    if (inventoryRefreshError && customerPaymentsMessage) {
+      customerPaymentsMessage.textContent = "Pesanan dibuat, tetapi stok terbaru belum dapat dimuat. Segarkan halaman atau coba muat ulang nanti.";
+    }
+  } catch (error) {
+    console.error("Checkout failed:", error);
+    if (checkoutMessage) checkoutMessage.textContent = error.message || "Checkout tidak dapat diproses.";
+  } finally {
+    confirmCheckoutBtn.disabled = false;
+  }
 }
 
 function buildReceiptMarkup(receipt) {
@@ -942,8 +1202,8 @@ function buildReceiptMarkup(receipt) {
       (item) => `
         <div class="receipt-item conventional-item">
           <div class="receipt-item-main">
-            <span class="item-name">${item.name} x${item.qty}</span>
-            <span class="item-expiry">Expired: ${formatDate(item.expiry)}</span>
+            <span class="item-name">${escapeHtml(item.name)} x${Number(item.qty)}</span>
+            <span class="item-expiry">Expired: ${escapeHtml(formatDate(item.expiry))}</span>
           </div>
           <div class="receipt-item-price">
             <span>${formatCurrency(item.unitPrice)} / item</span>
@@ -960,15 +1220,15 @@ function buildReceiptMarkup(receipt) {
     <div class="receipt-paper">
       <div class="receipt-top">
         <h5>Smart Medicine</h5>
-        <p>Apotek • ${receipt.date}</p>
+        <p>Apotek • ${escapeHtml(receipt.date)}</p>
       </div>
 
       <div class="receipt-detail">
-        <div class="receipt-detail-row"><span>Pelanggan:</span> <strong>${receipt.customer || "Umum"}</strong></div>
-        <div class="receipt-detail-row"><span>Alamat:</span> <strong>${receipt.deliveryAddress || "-"}</strong></div>
-        <div class="receipt-detail-row"><span>Jasa kirim:</span> <strong>${receipt.shippingMethod || "GoSend"}</strong></div>
-        <div class="receipt-detail-row"><span>Metode bayar:</span> <strong>${receipt.paymentMethod || "Cash"}</strong></div>
-        <div class="receipt-detail-row"><span>Status:</span> <strong>${statusValue}</strong></div>
+        <div class="receipt-detail-row"><span>Pelanggan:</span> <strong>${escapeHtml(receipt.customer || "Umum")}</strong></div>
+        <div class="receipt-detail-row"><span>Alamat:</span> <strong>${escapeHtml(receipt.deliveryAddress || "-")}</strong></div>
+        <div class="receipt-detail-row"><span>Jasa kirim:</span> <strong>${escapeHtml(receipt.shippingMethod || "GoSend")}</strong></div>
+        <div class="receipt-detail-row"><span>Metode bayar:</span> <strong>${escapeHtml(receipt.paymentMethod || "Cash")}</strong></div>
+        <div class="receipt-detail-row"><span>Status:</span> <strong>${escapeHtml(statusValue)}</strong></div>
       </div>
 
       ${itemsMarkup}
@@ -987,8 +1247,8 @@ function buildDigitalReceiptMarkup(receipt) {
       (item) => `
         <div class="receipt-item digital-item">
           <div class="receipt-item-main">
-            <span class="item-name">${item.name} x${item.qty}</span>
-            <span class="item-expiry">Expired: ${formatDate(item.expiry)}</span>
+            <span class="item-name">${escapeHtml(item.name)} x${Number(item.qty)}</span>
+            <span class="item-expiry">Expired: ${escapeHtml(formatDate(item.expiry))}</span>
           </div>
           <div class="receipt-item-price">
             <span>${formatCurrency(item.unitPrice)}</span>
@@ -1000,22 +1260,22 @@ function buildDigitalReceiptMarkup(receipt) {
     .join("");
 
   const statusValue = receipt.status || receipt.paymentStatus || "Sudah Dibayar";
-  const customerText = receipt.customer || "Umum";
-  const addressText = receipt.deliveryAddress || "Pembelian langsung di toko";
+  const customerText = escapeHtml(receipt.customer || "Umum");
+  const addressText = escapeHtml(receipt.deliveryAddress || "Pembelian langsung di toko");
 
   return `
     <div class="receipt-digital">
       <div class="qr-box" aria-hidden="true"></div>
       <div class="receipt-top digital-header">
         <h5>Invoice Digital</h5>
-        <p>Nomor: ${receipt.id}</p>
+        <p>Nomor: ${escapeHtml(receipt.id)}</p>
       </div>
 
       <div class="receipt-detail digital-detail">
         <div class="receipt-detail-row"><span>Pelanggan:</span> <strong>${customerText}</strong></div>
         <div class="receipt-detail-row"><span>Alamat:</span> <strong>${addressText}</strong></div>
-        <div class="receipt-detail-row"><span>Metode bayar:</span> <strong>${receipt.paymentMethod || "Cash"}</strong></div>
-        <div class="receipt-detail-row"><span>Status:</span> <strong>${statusValue}</strong></div>
+        <div class="receipt-detail-row"><span>Metode bayar:</span> <strong>${escapeHtml(receipt.paymentMethod || "Cash")}</strong></div>
+        <div class="receipt-detail-row"><span>Status:</span> <strong>${escapeHtml(statusValue)}</strong></div>
       </div>
 
       ${itemsMarkup}
@@ -1026,19 +1286,6 @@ function buildDigitalReceiptMarkup(receipt) {
       </div>
     </div>
   `;
-}
-
-function renderReceipts() {
-  const receipt = currentReceipt || {
-    id: "SM-0000",
-    date: new Date().toLocaleDateString("id-ID"),
-    total: 0,
-    items: [{ name: "Belum ada transaksi", qty: 0, unitPrice: 0, expiry: "", subtotal: 0 }],
-  };
-
-  receiptConventional.innerHTML = buildReceiptMarkup(receipt);
-  receiptDigital.innerHTML = buildDigitalReceiptMarkup(receipt);
-  saleReceiptPreview.innerHTML = buildDigitalReceiptMarkup(receipt);
 }
 
 function renderAdminCart() {
@@ -1055,7 +1302,7 @@ function renderAdminCart() {
       (item) => `
         <div class="cart-item">
           <div>
-            <strong>${item.name}</strong>
+            <strong>${escapeHtml(item.name)}</strong>
             <small>${formatCurrency(item.price)} / pcs • ${formatDate(item.expiry)}</small>
           </div>
           <div class="cart-item-actions">
@@ -1146,10 +1393,10 @@ function renderSalesProducts() {
       return `
         <article class="sales-product-card">
           <div class="product-info">
-            <strong>${item.name}</strong>
-            <span class="product-category">${item.category}</span>
-            <small class="product-expiry ${expiredStatus.level}">${expiredStatus.label}</small>
-            <small class="product-stock">Stok: ${item.stock}</small>
+            <strong>${escapeHtml(item.name)}</strong>
+            <span class="product-category">${escapeHtml(item.category)}</span>
+            <small class="product-expiry ${expiredStatus.level}">${escapeHtml(expiredStatus.label)}</small>
+            <small class="product-stock">Stok: ${Number(item.stock)}</small>
           </div>
           <div class="product-meta">
             <span class="product-price">${formatCurrency(item.price)}</span>
@@ -1165,7 +1412,7 @@ function renderSaleOptions() {
   if (!saleMedicineSelect) return;
 
   saleMedicineSelect.innerHTML = medicines
-    .map((item) => `<option value="${item.id}">${item.name} • ${item.stock} pcs</option>`)
+    .map((item) => `<option value="${item.id}">${escapeHtml(item.name)} • ${Number(item.stock)} pcs</option>`)
     .join("");
 
   if (!medicines.length) {
@@ -1174,20 +1421,17 @@ function renderSaleOptions() {
 }
 
 function showView(viewName) {
-  currentAdminView = viewName;
+  const activeView = currentRole === "customer"
+    ? (viewName === "payments" ? "payments" : "customer")
+    : viewName;
+  if (currentRole !== "customer") currentAdminView = activeView;
+
   navButtons.forEach((button) => {
-    button.classList.toggle("active", button.dataset.view === viewName);
+    button.classList.toggle("active", button.dataset.view === activeView);
   });
 
-  if (currentRole === "customer") {
-    pageSections.forEach((section) => {
-      section.classList.toggle("active", section.dataset.page === "customer");
-    });
-    return;
-  }
-
   pageSections.forEach((section) => {
-    section.classList.toggle("active", section.dataset.page === viewName);
+    section.classList.toggle("active", section.dataset.page === activeView);
   });
 }
 
@@ -1199,14 +1443,7 @@ function setRole(role) {
     button.classList.toggle("active", button.dataset.role === role);
   });
 
-  if (role === "customer") {
-    pageSections.forEach((section) => {
-      section.classList.toggle("active", section.dataset.page === "customer");
-    });
-    return;
-  }
-
-  showView(currentAdminView);
+  showView(role === "customer" ? "customer" : currentAdminView);
 }
 
 function setAuthMessage(message, isError = false) {
@@ -1215,31 +1452,35 @@ function setAuthMessage(message, isError = false) {
   authMessage.classList.toggle("error", isError);
 }
 
-function handleLoginSubmit(event) {
+async function handleLoginSubmit(event) {
   event.preventDefault();
 
   const username = loginUsername.value.trim();
-  const password = loginPassword.value.trim();
-  const role = username === "admin" || username === "customer" ? username : "";
-  const expectedPassword = role === "admin" ? "admin123" : "customer123";
+  const password = loginPassword.value;
+  setAuthMessage("Sedang masuk...");
 
-  if (!role || password !== expectedPassword) {
-    setAuthMessage("Username atau password salah.", true);
-    return;
-  }
+  try {
+    const result = await apiRequest("/api/auth", {
+      method: "POST",
+      body: { username, password },
+    });
+    const role = result.role;
+    if (!["admin", "customer"].includes(role)) throw new Error("Peran akun tidak valid.");
 
-  setAuthMessage("");
-  currentRole = role;
-  closeReceiptModal();
-  closeCheckoutModal();
-  localStorage.setItem(STORAGE_KEYS.auth, JSON.stringify({ role }));
-  if (role === "customer") {
-    customerPortalName.value = "Customer";
+    await loadMedicinesFromApi();
+    localStorage.removeItem(STORAGE_KEYS.auth);
+    setAuthMessage("");
+    currentRole = role;
+    setRole(role);
+    showView(role === "customer" ? "customer" : currentAdminView);
+    loginScreen.classList.add("hidden");
+    appShell.classList.remove("hidden");
+    if (role === "customer") await loadCustomerPayments();
+    if (role === "admin") await loadAdminPayments();
+  } catch (error) {
+    console.error("Login failed:", error);
+    setAuthMessage(error.message || "Login tidak berhasil.", true);
   }
-  setRole(role);
-  showView(role === "customer" ? "customer" : currentAdminView);
-  loginScreen.classList.add("hidden");
-  appShell.classList.remove("hidden");
 }
 
 function closeSettingsMenu() {
@@ -1257,44 +1498,52 @@ function toggleSettingsMenu() {
   settingsToggleBtn.setAttribute("aria-expanded", String(isHidden));
 }
 
-function handleLogout() {
+async function handleLogout() {
   closeReceiptModal();
   closeCheckoutModal();
   closeSettingsMenu();
   localStorage.removeItem(STORAGE_KEYS.auth);
+  let logoutFailed = false;
+  try {
+    await apiRequest("/api/auth", { method: "DELETE" });
+  } catch (error) {
+    console.error("Logout request failed:", error);
+    logoutFailed = true;
+  }
   currentRole = "admin";
   setRole("admin");
   loginScreen.classList.remove("hidden");
   appShell.classList.add("hidden");
-  setAuthMessage("Silakan login kembali untuk masuk ke sistem.");
+  setAuthMessage(logoutFailed
+    ? "Sesi lokal ditutup, tetapi server tidak mengonfirmasi logout. Coba lagi atau tutup browser."
+    : "Silakan login kembali untuk masuk ke sistem.", logoutFailed);
   loginForm.reset();
 }
 
-function restoreAuthSession() {
+async function restoreAuthSession() {
   closeReceiptModal();
   closeCheckoutModal();
-  const saved = localStorage.getItem(STORAGE_KEYS.auth);
-  if (!saved) {
-    appShell.classList.add("hidden");
-    loginScreen.classList.remove("hidden");
-    return;
-  }
+  localStorage.removeItem(STORAGE_KEYS.auth);
+  appShell.classList.add("hidden");
+  loginScreen.classList.remove("hidden");
 
   try {
-    const parsed = JSON.parse(saved);
-    const role = parsed.role === "customer" ? "customer" : "admin";
+    const result = await apiRequest("/api/auth");
+    const role = result.role;
+    if (!["admin", "customer"].includes(role)) throw new Error("Peran akun tidak valid.");
+    await loadMedicinesFromApi();
     currentRole = role;
-    if (role === "customer" && customerPortalName) {
-      customerPortalName.value = "Customer";
-    }
     setRole(role);
     appShell.classList.remove("hidden");
     loginScreen.classList.add("hidden");
     showView(role === "customer" ? "customer" : currentAdminView);
+    if (role === "customer") await loadCustomerPayments();
+    if (role === "admin") await loadAdminPayments();
   } catch (error) {
-    localStorage.removeItem(STORAGE_KEYS.auth);
-    appShell.classList.add("hidden");
-    loginScreen.classList.remove("hidden");
+    if (error.status !== 401) {
+      console.error("Could not restore session:", error);
+      setAuthMessage(error.message || "Backend tidak tersedia.", true);
+    }
   }
 }
 
@@ -1392,10 +1641,10 @@ function setExpiryWarningMessage(dateString) {
   expiryWarning.classList.remove("expired");
 }
 
-function handleSaveMedicine(event) {
+async function handleSaveMedicine(event) {
   event.preventDefault();
 
-  const payload = {
+  let payload = {
     id: Number(formFields.id.value) || Date.now(),
     name: formFields.name.value.trim(),
     category: formFields.category.value,
@@ -1426,6 +1675,17 @@ function handleSaveMedicine(event) {
   payload.status = recalcStatus(payload.stock);
 
   const existingIndex = medicines.findIndex((item) => item.id === payload.id);
+  try {
+    const result = await apiRequest("/api/medicines", {
+      method: existingIndex >= 0 ? "PATCH" : "POST",
+      body: payload,
+    });
+    payload = mapMedicineFromApi(result.medicine);
+  } catch (error) {
+    console.error("Could not save medicine:", error);
+    alert(error.message || "Obat tidak dapat disimpan.");
+    return;
+  }
 
   if (existingIndex >= 0) {
     medicines[existingIndex] = payload;
@@ -1461,7 +1721,7 @@ function chooseMedicineFromPrompt(actionText) {
   return medicines[index];
 }
 
-function handleRestock() {
+async function handleRestock() {
   const medicine = chooseMedicineFromPrompt("Pilih obat yang akan direstok");
   if (!medicine) return;
 
@@ -1469,19 +1729,31 @@ function handleRestock() {
   if (qtyInput === null) return;
 
   const qty = Number(qtyInput);
-  if (!Number.isFinite(qty) || qty <= 0) {
-    alert("Jumlah restok harus lebih dari 0.");
+  if (!Number.isSafeInteger(qty) || qty <= 0) {
+    alert("Jumlah restok harus berupa bilangan bulat lebih dari 0.");
     return;
   }
 
-  medicine.stock += qty;
-  medicine.status = recalcStatus(medicine.stock);
+  try {
+    const result = await apiRequest("/api/admin/stock", {
+      method: "POST",
+      body: { adjustments: [{ id: medicine.id, delta: qty }] },
+    });
+    const updated = result.medicines.map(mapMedicineFromApi).find((item) => item.id === medicine.id);
+    if (!updated) throw new Error("Server tidak mengembalikan stok terbaru.");
+    medicines = medicines.map((item) => item.id === medicine.id ? updated : item);
+  } catch (error) {
+    console.error("Could not restock medicine:", error);
+    alert(error.message || "Stok tidak dapat diperbarui.");
+    return;
+  }
+
   addInventoryLog("in", medicine.name, qty, "Penambahan stok");
   saveState(STORAGE_KEYS.medicines, medicines);
   renderAll();
 }
 
-function handleSaleSubmit(event) {
+async function handleSaleSubmit(event) {
   event.preventDefault();
 
   if (!medicines.length) {
@@ -1517,8 +1789,8 @@ function handleSaleSubmit(event) {
           return [];
         }
 
-        if (!Number.isFinite(qty) || qty <= 0) {
-          alert("Jumlah harus lebih dari 0.");
+        if (!Number.isSafeInteger(qty) || qty <= 0) {
+          alert("Jumlah harus berupa bilangan bulat lebih dari 0.");
           return [];
         }
 
@@ -1546,12 +1818,25 @@ function handleSaleSubmit(event) {
     return;
   }
 
+  try {
+    const result = await apiRequest("/api/admin/stock", {
+      method: "POST",
+      body: {
+        adjustments: validEntries.map((entry) => ({ id: entry.id, delta: -Number(entry.qty) })),
+      },
+    });
+    const updatedMedicines = result.medicines.map(mapMedicineFromApi);
+    medicines = medicines.map((item) => updatedMedicines.find((updated) => updated.id === item.id) || item);
+  } catch (error) {
+    console.error("Could not update stock for sale:", error);
+    alert(error.message || "Penjualan tidak dapat diproses.");
+    return;
+  }
+
   validEntries.forEach((entry) => {
     const medicine = medicines.find((item) => item.id === entry.id);
     if (!medicine) return;
 
-    medicine.stock = Math.max(0, Number(medicine.stock || 0) - Number(entry.qty));
-    medicine.status = recalcStatus(medicine.stock);
     addInventoryLog("out", medicine.name, Number(entry.qty), `Penjualan offline ke ${customerLabel} via ${paymentMethod}`);
   });
 
@@ -1594,7 +1879,6 @@ function handleSaleSubmit(event) {
   saveState(STORAGE_KEYS.medicines, medicines);
   saveState(STORAGE_KEYS.sales, transactions);
   renderAll();
-  saleReceiptPreview.innerHTML = buildDigitalReceiptMarkup(newSale);
   openReceiptModal(newSale);
 
   saleForm.reset();
@@ -1609,7 +1893,7 @@ function handleSaleSubmit(event) {
   }
 }
 
-function handleTableClick(event) {
+async function handleTableClick(event) {
   const actionEl = event.target.closest("[data-action]");
   if (!actionEl) return;
 
@@ -1627,8 +1911,8 @@ function handleTableClick(event) {
     if (qtyInput === null) return;
 
     const qty = Number(qtyInput);
-    if (!Number.isFinite(qty) || qty <= 0) {
-      alert("Jumlah pembelian harus lebih dari 0.");
+    if (!Number.isSafeInteger(qty) || qty <= 0) {
+      alert("Jumlah pembelian harus berupa bilangan bulat lebih dari 0.");
       return;
     }
 
@@ -1637,8 +1921,19 @@ function handleTableClick(event) {
       return;
     }
 
-    medicine.stock = Math.max(0, medicine.stock - qty);
-    medicine.status = recalcStatus(medicine.stock);
+    try {
+      const result = await apiRequest("/api/admin/stock", {
+        method: "POST",
+        body: { adjustments: [{ id: medicine.id, delta: -qty }] },
+      });
+      const updated = result.medicines.map(mapMedicineFromApi).find((item) => item.id === medicine.id);
+      if (!updated) throw new Error("Server tidak mengembalikan stok terbaru.");
+      medicines = medicines.map((item) => item.id === medicine.id ? updated : item);
+    } catch (error) {
+      console.error("Could not update stock for sale:", error);
+      alert(error.message || "Penjualan tidak dapat diproses.");
+      return;
+    }
 
     const sale = {
       id: `TRX-${Date.now().toString().slice(-6)}`,
@@ -1676,6 +1971,14 @@ function handleTableClick(event) {
     const confirmed = window.confirm(`Hapus ${medicine.name} dari inventaris?`);
     if (!confirmed) return;
 
+    try {
+      await apiRequest(`/api/medicines?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    } catch (error) {
+      console.error("Could not remove medicine:", error);
+      alert(error.message || "Obat tidak dapat dihapus.");
+      return;
+    }
+
     addInventoryLog("out", medicine.name, medicine.stock, "Data obat dihapus dari inventaris");
     medicines = medicines.filter((item) => item.id !== id);
     saveState(STORAGE_KEYS.medicines, medicines);
@@ -1697,7 +2000,8 @@ function renderAll() {
   renderCustomerProducts();
   renderCustomerCart();
   renderCustomerPurchaseHistory();
-  renderReceipts();
+  renderCustomerPayments();
+  renderAdminPayments();
 }
 
 reportPeriodButtons.forEach((button) => {
@@ -1722,14 +2026,20 @@ exportPdfBtn.addEventListener("click", () => window.print());
 exportExcelBtn.addEventListener("click", exportReportToExcel);
 
 navButtons.forEach((button) => {
-  button.addEventListener("click", () => showView(button.dataset.view));
+  button.addEventListener("click", () => {
+    showView(button.dataset.view);
+    if (button.dataset.view === "payments") void loadCustomerPayments();
+    if (button.dataset.view === "admin-payments") void loadAdminPayments();
+  });
 });
 
 roleButtons.forEach((button) => {
   button.addEventListener("click", () => setRole(button.dataset.role));
 });
 
-loginForm.addEventListener("submit", handleLoginSubmit);
+loginForm.addEventListener("submit", (event) => {
+  void handleLoginSubmit(event);
+});
 if (logoutBtn) {
   logoutBtn.addEventListener("click", handleLogout);
 }
@@ -1837,18 +2147,36 @@ customerCartItems.addEventListener("click", (event) => {
   updateCustomerCartItem(btn.dataset.id, delta);
 });
 customerPortalName.addEventListener("input", renderCustomerPurchaseHistory);
+customerPortalPhone.addEventListener("input", () => {
+  customerPortalPhone.value = customerPortalPhone.value.replace(/[^0-9]/g, "").slice(0, 15);
+});
 customerHistoryFilter.addEventListener("change", renderCustomerPurchaseHistory);
 customerPurchaseHistoryList.addEventListener("click", (event) => {
   const btn = event.target.closest("[data-history-id]");
   if (!btn) return;
 
-  const receipt = customerPurchaseHistory.find((entry) => entry.id === btn.dataset.historyId);
+  const receipt = customerPurchaseHistory.find((entry) => entry.id === btn.dataset.historyId) ||
+    customerOrders.map(mapOrderToReceipt).find((entry) => entry.id === btn.dataset.historyId);
   if (!receipt) return;
 
   openReceiptModal(receipt);
 });
 customerCheckoutBtn.addEventListener("click", handleCustomerCheckout);
 confirmCheckoutBtn.addEventListener("click", finalizeCustomerCheckout);
+customerPaymentOrders.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-report-payment]");
+  if (button) void reportCustomerPayment(button.dataset.reportPayment);
+});
+adminPaymentOrdersList.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-confirm-payment]");
+  if (button) void confirmAdminPayment(button.dataset.confirmPayment);
+});
+document.getElementById("refreshCustomerPaymentsBtn").addEventListener("click", () => {
+  void loadCustomerPayments();
+});
+document.getElementById("refreshAdminPaymentsBtn").addEventListener("click", () => {
+  void loadAdminPayments();
+});
 closeCheckoutBtn.addEventListener("click", closeCheckoutModal);
 cancelCheckoutBtn.addEventListener("click", closeCheckoutModal);
 checkoutModal.addEventListener("click", (event) => {

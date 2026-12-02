@@ -56,13 +56,10 @@ const modalTitle = document.getElementById("modalTitle");
 const closeModalBtn = document.getElementById("closeModalBtn");
 const cancelBtn = document.getElementById("cancelBtn");
 const searchInput = document.getElementById("searchInput");
-const receiptConventional = document.getElementById("receiptConventional");
-const receiptDigital = document.getElementById("receiptDigital");
 const saleForm = document.getElementById("saleForm");
 const saleMedicineSelect = document.getElementById("saleMedicineSelect");
 const saleQuantity = document.getElementById("saleQuantity");
 const customerName = document.getElementById("customerName");
-const saleReceiptPreview = document.getElementById("saleReceiptPreview");
 const customerSearch = document.getElementById("customerSearch");
 const customerProductList = document.getElementById("customerProductList");
 const customerCartItems = document.getElementById("customerCartItems");
@@ -94,6 +91,7 @@ const formFields = {
   category: document.getElementById("medicineCategory"),
   entryDate: document.getElementById("medicineEntryDate"),
   stock: document.getElementById("medicineStock"),
+  costPrice: document.getElementById("medicineCostPrice"),
   price: document.getElementById("medicinePrice"),
   expiry: document.getElementById("medicineExpiry"),
   status: document.getElementById("medicineStatus"),
@@ -518,19 +516,6 @@ function buildDigitalReceiptMarkup(receipt) {
   `;
 }
 
-function renderReceipts() {
-  const receipt = currentReceipt || {
-    id: "SM-0000",
-    date: new Date().toLocaleDateString("id-ID"),
-    total: 0,
-    items: [{ name: "Belum ada transaksi", qty: 0, unitPrice: 0, expiry: "", subtotal: 0 }],
-  };
-
-  receiptConventional.innerHTML = buildReceiptMarkup(receipt);
-  receiptDigital.innerHTML = buildDigitalReceiptMarkup(receipt);
-  saleReceiptPreview.innerHTML = buildReceiptMarkup(receipt);
-}
-
 function renderSaleOptions() {
   saleMedicineSelect.innerHTML = medicines
     .map((item) => `<option value="${item.id}">${item.name} • ${item.stock} pcs</option>`)
@@ -663,6 +648,7 @@ function openModal(mode, item = null) {
   formFields.category.value = item.category;
   formFields.entryDate.value = item.entryDate || "";
   formFields.stock.value = item.stock;
+  formFields.costPrice.value = item.costPrice ?? "";
   formFields.price.value = item.price;
   formFields.expiry.value = item.expiry;
   formFields.status.value = item.status;
@@ -683,6 +669,7 @@ function handleSaveMedicine(event) {
     category: formFields.category.value,
     entryDate: formFields.entryDate.value,
     stock: Number(formFields.stock.value) || 0,
+    costPrice: Number(formFields.costPrice.value),
     price: Number(formFields.price.value) || 0,
     expiry: formFields.expiry.value,
     status: formFields.status.value,
@@ -868,7 +855,6 @@ function renderAll() {
   renderSaleOptions();
   renderCustomerProducts();
   renderCustomerCart();
-  renderReceipts();
 }
 
 navButtons.forEach((button) => {
