@@ -1,6 +1,5 @@
 ﻿const STORAGE_KEYS = {
   medicines: "smart-medicine-stock",
-  suppliers: "smart-medicine-suppliers",
   sales: "smart-medicine-sales",
   logs: "smart-medicine-inventory-log",
 };
@@ -12,12 +11,6 @@ const seedMedicines = [
   { id: 4, name: "Betadine", category: "Antiseptik", entryDate: "2026-10-12", stock: 7, price: 12500, expiry: "2026-10-18", status: "Stok Rendah" },
   { id: 5, name: "OBH Combi", category: "Obat Batuk", entryDate: "2026-08-15", stock: 0, price: 18000, expiry: "2026-09-30", status: "Habis" },
   { id: 6, name: "Aspirin 80mg", category: "Analgesik", entryDate: "2026-10-09", stock: 42, price: 11000, expiry: "2027-03-12", status: "Tersedia" },
-];
-
-const seedSuppliers = [
-  { id: 1, name: "PT Medika Jaya", contact: "0812-1111-2222", address: "Jakarta Selatan", status: "Aktif" },
-  { id: 2, name: "CV Pharma Nusantara", contact: "0812-3333-4444", address: "Bandung", status: "Aktif" },
-  { id: 3, name: "Toko Sehat Global", contact: "0812-5555-6666", address: "Surabaya", status: "Pending" },
 ];
 
 const seedTransactions = [
@@ -45,14 +38,13 @@ const seedTransactions = [
 const seedLogs = [
   { id: 1, type: "in", medicineName: "Paracetamol 500mg", qty: 120, date: "2026-10-01", note: "Pembelian awal" },
   { id: 2, type: "out", medicineName: "Vitamin C 1000mg", qty: 12, date: "2026-11-05", note: "Penjualan kasir" },
-  { id: 3, type: "in", medicineName: "Amoxicillin 500mg", qty: 30, date: "2026-11-02", note: "Restok supplier" },
+  { id: 3, type: "in", medicineName: "Amoxicillin 500mg", qty: 30, date: "2026-11-02", note: "Penambahan stok" },
 ];
 
 const medicineTableBody = document.getElementById("medicineTableBody");
 const inventoryTableBody = document.getElementById("inventoryTableBody");
 const inventoryLogTableBody = document.getElementById("inventoryLogTableBody");
 const lowStockList = document.getElementById("lowStockList");
-const supplierTableBody = document.getElementById("supplierTableBody");
 const salesHistoryBody = document.getElementById("salesHistoryBody");
 const reportSummaryList = document.getElementById("reportSummaryList");
 const addMedicineBtn = document.getElementById("addMedicineBtn");
@@ -78,7 +70,6 @@ const customerTotal = document.getElementById("customerTotal");
 const customerPortalName = document.getElementById("customerPortalName");
 const customerPortalPhone = document.getElementById("customerPortalPhone");
 const customerCheckoutBtn = document.getElementById("customerCheckoutBtn");
-const supplierForm = document.getElementById("supplierForm");
 const navButtons = document.querySelectorAll(".nav-item");
 const roleButtons = document.querySelectorAll(".role-btn");
 const loginRoleButtons = document.querySelectorAll(".login-role-btn");
@@ -109,7 +100,7 @@ const formFields = {
 };
 
 let medicines = loadState(STORAGE_KEYS.medicines, seedMedicines);
-let suppliers = loadState(STORAGE_KEYS.suppliers, seedSuppliers);
+localStorage.removeItem("smart-medicine-suppliers");
 let transactions = loadState(STORAGE_KEYS.sales, seedTransactions);
 let inventoryLogs = loadState(STORAGE_KEYS.logs, seedLogs);
 let currentReceipt = transactions[0] || null;
@@ -275,21 +266,6 @@ function renderInventoryLogs() {
     .join("");
 }
 
-function renderSuppliers() {
-  supplierTableBody.innerHTML = suppliers
-    .map(
-      (supplier) => `
-        <tr>
-          <td>${supplier.name}</td>
-          <td>${supplier.contact}</td>
-          <td>${supplier.address}</td>
-          <td><span class="status-pill ${supplier.status === "Aktif" ? "status-available" : "status-low"}">${supplier.status}</span></td>
-        </tr>
-      `
-    )
-    .join("");
-}
-
 function renderSalesHistory() {
   salesHistoryBody.innerHTML = transactions
     .slice(0, 6)
@@ -307,7 +283,6 @@ function renderSalesHistory() {
   const summary = [
     { label: "Total pendapatan", value: formatCurrency(transactions.reduce((sum, item) => sum + Number(item.total || 0), 0)) },
     { label: "Item terjual", value: String(transactions.reduce((sum, item) => sum + item.items.reduce((inner, line) => inner + Number(line.qty || 0), 0), 0)) },
-    { label: "Supplier aktif", value: String(suppliers.filter((s) => s.status === "Aktif").length) },
     { label: "Stok rendah", value: String(medicines.filter((item) => Number(item.stock || 0) <= 20).length) },
   ];
 
@@ -768,7 +743,7 @@ function handleRestock() {
 
   medicine.stock += qty;
   medicine.status = recalcStatus(medicine.stock);
-  addInventoryLog("in", medicine.name, qty, "Restok barang dari supplier");
+  addInventoryLog("in", medicine.name, qty, "Penambahan stok");
   saveState(STORAGE_KEYS.medicines, medicines);
   renderAll();
 }
@@ -823,25 +798,6 @@ function handleSaleSubmit(event) {
 
   saleForm.reset();
   saleQuantity.value = 1;
-}
-
-function handleSupplierSubmit(event) {
-  event.preventDefault();
-
-  const supplier = {
-    id: Date.now(),
-    name: document.getElementById("supplierName").value.trim(),
-    contact: document.getElementById("supplierContact").value.trim(),
-    address: document.getElementById("supplierAddress").value.trim(),
-    status: "Aktif",
-  };
-
-  if (!supplier.name || !supplier.contact || !supplier.address) return;
-
-  suppliers.unshift(supplier);
-  saveState(STORAGE_KEYS.suppliers, suppliers);
-  supplierForm.reset();
-  renderSuppliers();
 }
 
 function handleTableClick(event) {
@@ -908,7 +864,6 @@ function renderAll() {
   renderLowStock();
   renderInventoryTable();
   renderInventoryLogs();
-  renderSuppliers();
   renderSalesHistory();
   renderSaleOptions();
   renderCustomerProducts();
@@ -961,7 +916,6 @@ customerCartItems.addEventListener("click", (event) => {
 });
 customerCheckoutBtn.addEventListener("click", handleCustomerCheckout);
 saleForm.addEventListener("submit", handleSaleSubmit);
-supplierForm.addEventListener("submit", handleSupplierSubmit);
 medicineModal.addEventListener("click", (event) => {
   if (event.target.dataset.close === "true") {
     closeModal();

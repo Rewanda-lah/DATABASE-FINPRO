@@ -55,7 +55,6 @@
           <button class="nav-item active" data-view="dashboard">Dashboard</button>
           <button class="nav-item" data-view="inventory">Inventory</button>
           <button class="nav-item" data-view="sales">Sales</button>
-          <button class="nav-item" data-view="suppliers">Suppliers</button>
           <button class="nav-item" data-view="reports">Reports</button>
         </nav>
 
@@ -68,7 +67,6 @@
 
         <div class="sidebar-settings">
           <button id="settingsToggleBtn" class="settings-btn" type="button" aria-expanded="false" aria-controls="settingsMenu">
-            <span class="settings-icon">⚙</span>
             <span>Settings</span>
           </button>
           <div id="settingsMenu" class="settings-menu hidden" role="menu" aria-label="Menu settings">
@@ -502,26 +500,114 @@
           </div>
         </div>
 
-        <section class="page-section" data-page="suppliers">
-          <div class="grid-two">
+        <section class="page-section" data-page="reports">
+          <div class="panel report-heading">
+            <div>
+              <p class="section-label">Business Intelligence</p>
+              <h2>Laporan &amp; Analitik Apotek</h2>
+              <p class="report-description">Pantau kinerja penjualan, laba, dan perputaran obat.</p>
+            </div>
+            <div class="report-actions">
+              <button type="button" class="secondary-btn" id="printReportBtn">Cetak Laporan</button>
+              <button type="button" class="secondary-btn" id="exportExcelBtn">Export Excel</button>
+              <button type="button" class="primary-btn" id="exportPdfBtn">Export PDF</button>
+            </div>
+          </div>
+
+          <div class="panel report-filter-panel">
+            <div class="report-period-row">
+              <div class="report-period-group">
+                <span class="filter-label">Periode Waktu</span>
+                <div class="report-period-tabs" role="group" aria-label="Periode laporan">
+                  <button type="button" class="report-period-btn active" data-report-period="all">Semua</button>
+                  <button type="button" class="report-period-btn" data-report-period="daily">Harian</button>
+                  <button type="button" class="report-period-btn" data-report-period="weekly">Mingguan</button>
+                  <button type="button" class="report-period-btn" data-report-period="monthly">Bulanan</button>
+                  <button type="button" class="report-period-btn" data-report-period="yearly">Tahunan</button>
+                </div>
+              </div>
+              <button type="button" class="secondary-btn report-reset-btn" id="resetReportFilters">Reset Filter</button>
+            </div>
+
+            <div class="report-filter-fields">
+              <label>
+                <span>Dari Tanggal</span>
+                <input id="reportStartDate" type="date" />
+              </label>
+              <label>
+                <span>Sampai Tanggal</span>
+                <input id="reportEndDate" type="date" />
+              </label>
+              <label>
+                <span>Kategori Obat</span>
+                <select id="reportCategoryFilter">
+                  <option value="all">Semua Kategori</option>
+                  <option value="Analgesik">Analgesik</option>
+                  <option value="Antibiotik">Antibiotik</option>
+                  <option value="Vitamin">Vitamin</option>
+                  <option value="Antiseptik">Antiseptik</option>
+                  <option value="Obat Batuk">Obat Batuk</option>
+                </select>
+              </label>
+            </div>
+            <p class="report-filter-message" id="reportFilterMessage" aria-live="polite"></p>
+          </div>
+
+          <div class="report-kpi-grid">
+            <article class="report-kpi-card accent-green">
+              <div class="report-kpi-head"><span>Omzet</span><span class="report-kpi-chip">PENDAPATAN</span></div>
+              <h3 id="reportRevenueValue">Rp0</h3>
+              <small>Total nilai obat terjual</small>
+            </article>
+            <article class="report-kpi-card accent-blue">
+              <div class="report-kpi-head"><span>Laba Kotor</span><span class="report-kpi-chip">PROFIT</span></div>
+              <h3 id="reportProfitValue">Rp0</h3>
+              <small>Omzet setelah dikurangi HPP</small>
+            </article>
+            <article class="report-kpi-card accent-orange">
+              <div class="report-kpi-head"><span>Modal HPP</span><span class="report-kpi-chip">BIAYA MODAL</span></div>
+              <h3 id="reportCostValue">Rp0</h3>
+              <small>Harga pokok obat yang terjual</small>
+            </article>
+            <article class="report-kpi-card accent-purple">
+              <div class="report-kpi-head"><span>Margin Kotor</span><span class="report-kpi-chip">MARGIN</span></div>
+              <h3 id="reportMarginValue">0%</h3>
+              <small>Rasio laba kotor terhadap omzet</small>
+            </article>
+            <article class="report-kpi-card accent-green">
+              <div class="report-kpi-head"><span>Unit Terjual</span><span class="report-kpi-chip">VOLUME</span></div>
+              <h3 id="reportUnitsValue">0 pcs</h3>
+              <small>Total unit obat terjual</small>
+            </article>
+            <article class="report-kpi-card accent-blue">
+              <div class="report-kpi-head"><span>Total Transaksi</span><span class="report-kpi-chip">PESANAN</span></div>
+              <h3 id="reportTransactionsValue">0</h3>
+              <small>Jumlah transaksi tercatat</small>
+            </article>
+          </div>
+
+          <div class="report-grid">
             <div class="panel">
               <div class="panel-header">
                 <div>
-                  <p class="section-label">Supplier</p>
-                  <h3>Daftar Supplier</h3>
+                  <p class="section-label">Penjualan</p>
+                  <h3>Rekap Penjualan Bulanan</h3>
                 </div>
               </div>
               <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Nama</th>
-                      <th>Kontak</th>
-                      <th>Alamat</th>
-                      <th>Status</th>
+                      <th>Bulan</th>
+                      <th>Transaksi</th>
+                      <th>Pendapatan</th>
+                      <th>Modal HPP</th>
+                      <th>Laba Kotor</th>
+                      <th>Margin</th>
+                      <th>Unit Terjual</th>
                     </tr>
                   </thead>
-                  <tbody id="supplierTableBody"></tbody>
+                  <tbody id="monthlySalesBody"></tbody>
                 </table>
               </div>
             </div>
@@ -529,46 +615,8 @@
             <div class="panel">
               <div class="panel-header">
                 <div>
-                  <p class="section-label">New</p>
-                  <h3>Tambah Supplier</h3>
-                </div>
-              </div>
-              <form id="supplierForm" class="stack-form">
-                <label>
-                  <span>Nama Supplier</span>
-                  <input id="supplierName" type="text" required />
-                </label>
-                <label>
-                  <span>Kontak</span>
-                  <input id="supplierContact" type="text" required />
-                </label>
-                <label>
-                  <span>Alamat</span>
-                  <textarea id="supplierAddress" rows="4" required></textarea>
-                </label>
-                <button type="submit" class="primary-btn">Simpan Supplier</button>
-              </form>
-            </div>
-          </div>
-        </section>
-
-        <section class="page-section" data-page="reports">
-          <div class="report-grid">
-            <div class="panel">
-              <div class="panel-header">
-                <div>
-                  <p class="section-label">Summary</p>
-                  <h3>Laporan</h3>
-                </div>
-              </div>
-              <div class="report-list" id="reportSummaryList"></div>
-            </div>
-
-            <div class="panel">
-              <div class="panel-header">
-                <div>
-                  <p class="section-label">History</p>
-                  <h3>Transaksi Terbaru</h3>
+                  <p class="section-label">Riwayat</p>
+                  <h3>Transaksi Sesuai Filter</h3>
                 </div>
               </div>
               <div class="table-wrap">
@@ -577,34 +625,13 @@
                     <tr>
                       <th>Tanggal</th>
                       <th>Pelanggan</th>
-                      <th>Total</th>
+                      <th>Transaksi</th>
+                      <th>Pendapatan</th>
                     </tr>
                   </thead>
                   <tbody id="salesHistoryBody"></tbody>
                 </table>
               </div>
-            </div>
-          </div>
-
-          <div class="panel monthly-sales-panel">
-            <div class="panel-header">
-              <div>
-                <p class="section-label">Penjualan</p>
-                <h3>Rekap Penjualan Bulanan</h3>
-              </div>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Bulan</th>
-                    <th>Jumlah Transaksi</th>
-                    <th>Total Penjualan</th>
-                    <th>Rata-rata per Transaksi</th>
-                  </tr>
-                </thead>
-                <tbody id="monthlySalesBody"></tbody>
-              </table>
             </div>
           </div>
         </section>
@@ -619,7 +646,7 @@
             <p class="section-label">Receipt</p>
             <h3 id="receiptModalTitle">Struk Pembelian</h3>
           </div>
-          <button class="icon-btn" id="closeReceiptBtn" aria-label="Tutup">✕</button>
+          <button class="icon-btn close-icon-btn" id="closeReceiptBtn" aria-label="Tutup"></button>
         </div>
         <div id="receiptModalContent" class="receipt-output"></div>
         <div class="form-actions">
@@ -637,7 +664,7 @@
             <p class="section-label">Form Obat</p>
             <h3 id="modalTitle">Tambah Obat</h3>
           </div>
-          <button class="icon-btn" id="closeModalBtn" aria-label="Tutup">✕</button>
+          <button class="icon-btn close-icon-btn" id="closeModalBtn" aria-label="Tutup"></button>
         </div>
 
         <form id="medicineForm">
@@ -670,6 +697,10 @@
             <label>
               <span>Stok</span>
               <input id="medicineStock" type="number" min="0" placeholder="50" required />
+            </label>
+            <label>
+              <span>Harga Pokok (HPP)</span>
+              <input id="medicineCostPrice" type="number" min="0" step="100" placeholder="3200" required />
             </label>
             <label>
               <span>Harga</span>

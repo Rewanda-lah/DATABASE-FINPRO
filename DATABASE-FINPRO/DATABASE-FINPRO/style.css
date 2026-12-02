@@ -358,6 +358,30 @@ h1 {
   font-size: 1.1rem;
 }
 
+.close-icon-btn {
+  position: relative;
+  font-size: 0;
+}
+
+.close-icon-btn::before,
+.close-icon-btn::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  background: currentColor;
+  content: "";
+}
+
+.close-icon-btn::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.close-icon-btn::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
 .page-section {
   display: none;
 }

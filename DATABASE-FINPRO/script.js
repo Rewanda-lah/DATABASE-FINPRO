@@ -1,6 +1,5 @@
 ﻿const STORAGE_KEYS = {
   medicines: "smart-medicine-stock",
-  suppliers: "smart-medicine-suppliers",
   sales: "smart-medicine-sales",
   logs: "smart-medicine-inventory-log",
   customerPurchases: "smart-medicine-customer-purchases",
@@ -8,18 +7,12 @@
 };
 
 const seedMedicines = [
-  { id: 1, name: "Paracetamol 500mg", category: "Analgesik", entryDate: "2026-10-01", stock: 120, price: 8500, expiry: "2027-08-31", status: "Tersedia" },
-  { id: 2, name: "Amoxicillin 500mg", category: "Antibiotik", entryDate: "2026-11-02", stock: 18, price: 23000, expiry: "2026-12-15", status: "Stok Rendah" },
-  { id: 3, name: "Vitamin C 1000mg", category: "Vitamin", entryDate: "2026-09-26", stock: 68, price: 16000, expiry: "2027-06-22", status: "Tersedia" },
-  { id: 4, name: "Betadine", category: "Antiseptik", entryDate: "2026-10-12", stock: 7, price: 12500, expiry: "2026-10-18", status: "Stok Rendah" },
-  { id: 5, name: "OBH Combi", category: "Obat Batuk", entryDate: "2026-08-15", stock: 0, price: 18000, expiry: "2026-09-30", status: "Habis" },
-  { id: 6, name: "Aspirin 80mg", category: "Analgesik", entryDate: "2026-10-09", stock: 42, price: 11000, expiry: "2027-03-12", status: "Tersedia" },
-];
-
-const seedSuppliers = [
-  { id: 1, name: "PT Medika Jaya", contact: "0812-1111-2222", address: "Jakarta Selatan", status: "Aktif" },
-  { id: 2, name: "CV Pharma Nusantara", contact: "0812-3333-4444", address: "Bandung", status: "Aktif" },
-  { id: 3, name: "Toko Sehat Global", contact: "0812-5555-6666", address: "Surabaya", status: "Pending" },
+  { id: 1, name: "Paracetamol 500mg", category: "Analgesik", entryDate: "2026-10-01", stock: 120, costPrice: 3200, price: 8500, expiry: "2027-08-31", status: "Tersedia" },
+  { id: 2, name: "Amoxicillin 500mg", category: "Antibiotik", entryDate: "2026-11-02", stock: 18, costPrice: 8200, price: 23000, expiry: "2026-12-15", status: "Stok Rendah" },
+  { id: 3, name: "Vitamin C 1000mg", category: "Vitamin", entryDate: "2026-09-26", stock: 68, costPrice: 3800, price: 16000, expiry: "2027-06-22", status: "Tersedia" },
+  { id: 4, name: "Betadine", category: "Antiseptik", entryDate: "2026-10-12", stock: 7, costPrice: 7000, price: 12500, expiry: "2026-10-18", status: "Stok Rendah" },
+  { id: 5, name: "OBH Combi", category: "Obat Batuk", entryDate: "2026-08-15", stock: 0, costPrice: 9500, price: 18000, expiry: "2026-09-30", status: "Habis" },
+  { id: 6, name: "Aspirin 80mg", category: "Analgesik", entryDate: "2026-10-09", stock: 42, costPrice: 5000, price: 11000, expiry: "2027-03-12", status: "Tersedia" },
 ];
 
 const seedTransactions = [
@@ -29,8 +22,8 @@ const seedTransactions = [
     customer: "Andi",
     total: 68000,
     items: [
-      { name: "Paracetamol 500mg", qty: 2, unitPrice: 8500, expiry: "2027-08-31", subtotal: 17000 },
-      { name: "Vitamin C 1000mg", qty: 3, unitPrice: 16000, expiry: "2027-06-22", subtotal: 51000 },
+      { name: "Paracetamol 500mg", category: "Analgesik", qty: 2, unitPrice: 8500, unitCost: 3200, expiry: "2027-08-31", subtotal: 17000 },
+      { name: "Vitamin C 1000mg", category: "Vitamin", qty: 3, unitPrice: 16000, unitCost: 3800, expiry: "2027-06-22", subtotal: 51000 },
     ],
   },
   {
@@ -39,7 +32,7 @@ const seedTransactions = [
     customer: "Rina",
     total: 23000,
     items: [
-      { name: "Amoxicillin 500mg", qty: 1, unitPrice: 23000, expiry: "2026-12-15", subtotal: 23000 },
+      { name: "Amoxicillin 500mg", category: "Antibiotik", qty: 1, unitPrice: 23000, unitCost: 8200, expiry: "2026-12-15", subtotal: 23000 },
     ],
   },
 ];
@@ -47,17 +40,30 @@ const seedTransactions = [
 const seedLogs = [
   { id: 1, type: "in", medicineName: "Paracetamol 500mg", qty: 120, date: "2026-10-01", note: "Pembelian awal" },
   { id: 2, type: "out", medicineName: "Vitamin C 1000mg", qty: 12, date: "2026-11-05", note: "Penjualan kasir" },
-  { id: 3, type: "in", medicineName: "Amoxicillin 500mg", qty: 30, date: "2026-11-02", note: "Restok supplier" },
+  { id: 3, type: "in", medicineName: "Amoxicillin 500mg", qty: 30, date: "2026-11-02", note: "Penambahan stok" },
 ];
 
 const medicineTableBody = document.getElementById("medicineTableBody");
 const inventoryTableBody = document.getElementById("inventoryTableBody");
 const inventoryLogTableBody = document.getElementById("inventoryLogTableBody");
 const lowStockList = document.getElementById("lowStockList");
-const supplierTableBody = document.getElementById("supplierTableBody");
 const salesHistoryBody = document.getElementById("salesHistoryBody");
 const monthlySalesBody = document.getElementById("monthlySalesBody");
-const reportSummaryList = document.getElementById("reportSummaryList");
+const reportStartDate = document.getElementById("reportStartDate");
+const reportEndDate = document.getElementById("reportEndDate");
+const reportCategoryFilter = document.getElementById("reportCategoryFilter");
+const reportFilterMessage = document.getElementById("reportFilterMessage");
+const reportPeriodButtons = document.querySelectorAll("[data-report-period]");
+const printReportBtn = document.getElementById("printReportBtn");
+const exportExcelBtn = document.getElementById("exportExcelBtn");
+const exportPdfBtn = document.getElementById("exportPdfBtn");
+const resetReportFiltersBtn = document.getElementById("resetReportFilters");
+const reportRevenueValue = document.getElementById("reportRevenueValue");
+const reportProfitValue = document.getElementById("reportProfitValue");
+const reportCostValue = document.getElementById("reportCostValue");
+const reportMarginValue = document.getElementById("reportMarginValue");
+const reportUnitsValue = document.getElementById("reportUnitsValue");
+const reportTransactionsValue = document.getElementById("reportTransactionsValue");
 const addMedicineBtn = document.getElementById("addMedicineBtn");
 const restockBtn = document.getElementById("restockBtn");
 const saleBtn = document.getElementById("saleBtn");
@@ -88,7 +94,6 @@ const customerPortalPhone = document.getElementById("customerPortalPhone");
 const customerHistoryFilter = document.getElementById("customerHistoryFilter");
 const customerPurchaseHistoryList = document.getElementById("customerPurchaseHistoryList");
 const customerCheckoutBtn = document.getElementById("customerCheckoutBtn");
-const supplierForm = document.getElementById("supplierForm");
 const checkoutModal = document.getElementById("checkoutModal");
 const checkoutAddress = document.getElementById("checkoutAddress");
 const checkoutOrderPreview = document.getElementById("checkoutOrderPreview");
@@ -123,15 +128,47 @@ const formFields = {
   category: document.getElementById("medicineCategory"),
   entryDate: document.getElementById("medicineEntryDate"),
   stock: document.getElementById("medicineStock"),
+  costPrice: document.getElementById("medicineCostPrice"),
   price: document.getElementById("medicinePrice"),
   expiry: document.getElementById("medicineExpiry"),
   status: document.getElementById("medicineStatus"),
 };
 const expiryWarning = document.getElementById("medicineExpiryWarning");
 
-let medicines = loadState(STORAGE_KEYS.medicines, seedMedicines);
-let suppliers = loadState(STORAGE_KEYS.suppliers, seedSuppliers);
-let transactions = loadState(STORAGE_KEYS.sales, seedTransactions);
+function hasValidCost(value) {
+  return value !== undefined && value !== null && value !== "" && Number.isFinite(Number(value));
+}
+
+const savedMedicines = loadState(STORAGE_KEYS.medicines, seedMedicines);
+let medicines = savedMedicines.map((medicine) => {
+  if (hasValidCost(medicine.costPrice)) {
+    return { ...medicine, costPrice: Number(medicine.costPrice) };
+  }
+
+  const seededMedicine = seedMedicines.find((seed) => seed.id === medicine.id);
+  return { ...medicine, costPrice: seededMedicine ? seededMedicine.costPrice : null };
+});
+if (medicines.some((medicine, index) => medicine.costPrice !== savedMedicines[index].costPrice)) {
+  saveState(STORAGE_KEYS.medicines, medicines);
+}
+localStorage.removeItem("smart-medicine-suppliers");
+const savedTransactions = loadState(STORAGE_KEYS.sales, seedTransactions);
+let transactionsNeedMigration = false;
+let transactions = savedTransactions.map((sale) => ({
+  ...sale,
+  items: (Array.isArray(sale.items) ? sale.items : []).map((item) => {
+    const medicine = medicines.find((entry) => entry.name === item.name);
+    const unitCost = hasValidCost(item.unitCost) ? Number(item.unitCost) : medicine?.costPrice ?? null;
+    const category = item.category || medicine?.category || "";
+    if (item.unitCost !== unitCost || item.category !== category) {
+      transactionsNeedMigration = true;
+    }
+    return { ...item, unitCost, category };
+  }),
+}));
+if (transactionsNeedMigration) {
+  saveState(STORAGE_KEYS.sales, transactions);
+}
 let customerPurchaseHistory = loadState(STORAGE_KEYS.customerPurchases, []);
 let inventoryLogs = loadState(STORAGE_KEYS.logs, seedLogs);
 let currentReceipt = transactions[0] || null;
@@ -139,6 +176,7 @@ let customerCart = [];
 let adminCart = [];
 let currentAdminView = "dashboard";
 let currentRole = "admin";
+let selectedReportPeriod = "all";
 
 function loadState(key, fallback) {
   const saved = localStorage.getItem(key);
@@ -298,66 +336,100 @@ function renderInventoryLogs() {
     .join("");
 }
 
-function renderSuppliers() {
-  supplierTableBody.innerHTML = suppliers
+function getFilteredReportSales() {
+  const startDate = reportStartDate.value;
+  const endDate = reportEndDate.value;
+  if (startDate && endDate && startDate > endDate) {
+    return { rows: [], error: "Tanggal mulai tidak boleh melewati tanggal akhir." };
+  }
+
+  const category = reportCategoryFilter.value;
+  const rows = transactions.flatMap((sale) => {
+    const date = String(sale.date || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+    if (startDate && date < startDate) return [];
+    if (endDate && date > endDate) return [];
+
+    const items = (Array.isArray(sale.items) ? sale.items : [])
+      .map((item) => {
+        const medicine = medicines.find((entry) => entry.name === item.name);
+        const unitCost = hasValidCost(item.unitCost)
+          ? Number(item.unitCost)
+          : hasValidCost(medicine?.costPrice)
+            ? Number(medicine.costPrice)
+            : null;
+        const quantity = Number(item.qty) || 0;
+        const unitPrice = Number(item.unitPrice) || 0;
+        const itemRevenue = hasValidCost(item.subtotal) ? Number(item.subtotal) : quantity * unitPrice;
+
+        return {
+          ...item,
+          category: item.category || medicine?.category || "",
+          quantity,
+          unitCost,
+          revenue: itemRevenue,
+          cost: unitCost === null ? null : unitCost * quantity,
+        };
+      })
+      .filter((item) => category === "all" || item.category === category);
+
+    if (!items.length) return [];
+
+    const hasMissingCost = items.some((item) => item.cost === null);
+    const revenue = items.reduce((sum, item) => sum + item.revenue, 0);
+    const cost = hasMissingCost ? null : items.reduce((sum, item) => sum + item.cost, 0);
+
+    return [{
+      sale,
+      date,
+      items,
+      revenue,
+      cost,
+      profit: cost === null ? null : revenue - cost,
+      units: items.reduce((sum, item) => sum + item.quantity, 0),
+      hasMissingCost,
+    }];
+  });
+
+  return { rows, error: "" };
+}
+
+function renderSalesHistory(reportRows) {
+  const rows = [...reportRows]
+    .sort((first, second) => second.date.localeCompare(first.date))
+    .slice(0, 8)
     .map(
-      (supplier) => `
+      ({ sale, date, revenue }) => `
         <tr>
-          <td>${supplier.name}</td>
-          <td>${supplier.contact}</td>
-          <td>${supplier.address}</td>
-          <td><span class="status-pill ${supplier.status === "Aktif" ? "status-available" : "status-low"}">${supplier.status}</span></td>
+          <td>${formatDate(date)}</td>
+          <td>${sale.customer || "Umum"}</td>
+          <td>${sale.id || "-"}</td>
+          <td>${formatCurrency(revenue)}</td>
         </tr>
       `
     )
     .join("");
+
+  salesHistoryBody.innerHTML = rows || '<tr><td colspan="4" class="empty-state">Tidak ada transaksi untuk filter ini.</td></tr>';
 }
 
-function renderSalesHistory() {
-  salesHistoryBody.innerHTML = transactions
-    .slice(0, 6)
-    .map(
-      (sale) => `
-        <tr>
-          <td>${formatDate(sale.date)}</td>
-          <td>${sale.customer}</td>
-          <td>${formatCurrency(sale.total)}</td>
-        </tr>
-      `
-    )
-    .join("");
-
-  const summary = [
-    { label: "Total pendapatan", value: formatCurrency(transactions.reduce((sum, item) => sum + Number(item.total || 0), 0)) },
-    { label: "Item terjual", value: String(transactions.reduce((sum, item) => sum + item.items.reduce((inner, line) => inner + Number(line.qty || 0), 0), 0)) },
-    { label: "Supplier aktif", value: String(suppliers.filter((s) => s.status === "Aktif").length) },
-    { label: "Stok rendah", value: String(medicines.filter((item) => Number(item.stock || 0) <= 20).length) },
-  ];
-
-  reportSummaryList.innerHTML = summary
-    .map(
-      (item) => `
-        <div class="report-item">
-          <strong>${item.label}</strong>
-          <span>${item.value}</span>
-        </div>
-      `
-    )
-    .join("");
-}
-
-function renderMonthlySales() {
+function renderMonthlySales(reportRows) {
   const monthlySales = new Map();
 
-  transactions.forEach((sale) => {
-    const saleDate = new Date(`${sale.date}T00:00:00`);
-    const total = Number(sale.total);
-    if (Number.isNaN(saleDate.getTime()) || !Number.isFinite(total)) return;
-
-    const period = `${saleDate.getFullYear()}-${String(saleDate.getMonth() + 1).padStart(2, "0")}`;
-    const summary = monthlySales.get(period) || { count: 0, total: 0 };
+  reportRows.forEach((row) => {
+    const period = row.date.slice(0, 7);
+    const summary = monthlySales.get(period) || {
+      count: 0,
+      revenue: 0,
+      cost: 0,
+      units: 0,
+      hasMissingCost: false,
+    };
     summary.count += 1;
-    summary.total += total;
+    summary.revenue += row.revenue;
+    summary.units += row.units;
+    summary.hasMissingCost ||= row.hasMissingCost;
+    if (!row.hasMissingCost) summary.cost += row.cost;
     monthlySales.set(period, summary);
   });
 
@@ -370,17 +442,146 @@ function renderMonthlySales() {
           month: "long",
           year: "numeric",
         }).format(new Date(year, month - 1, 1));
+        const profit = summary.hasMissingCost ? null : summary.revenue - summary.cost;
+        const margin = profit === null || summary.revenue === 0 ? null : (profit / summary.revenue) * 100;
 
         return `
           <tr>
             <td>${monthLabel}</td>
             <td>${summary.count}</td>
-            <td>${formatCurrency(summary.total)}</td>
-            <td>${formatCurrency(summary.total / summary.count)}</td>
+            <td>${formatCurrency(summary.revenue)}</td>
+            <td>${summary.hasMissingCost ? "HPP belum lengkap" : formatCurrency(summary.cost)}</td>
+            <td>${profit === null ? "HPP belum lengkap" : formatCurrency(profit)}</td>
+            <td>${margin === null ? "-" : `${formatNumber(margin)}%`}</td>
+            <td>${summary.units}</td>
           </tr>
         `;
       })
-      .join("") || '<tr><td colspan="4" class="empty-state">Belum ada data penjualan.</td></tr>';
+      .join("") || '<tr><td colspan="7" class="empty-state">Tidak ada data penjualan untuk filter ini.</td></tr>';
+}
+
+function formatNumber(value) {
+  return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(value);
+}
+
+function renderReportDashboard() {
+  const { rows, error } = getFilteredReportSales();
+  const revenue = rows.reduce((sum, row) => sum + row.revenue, 0);
+  const hasMissingCost = rows.some((row) => row.hasMissingCost);
+  const cost = hasMissingCost ? null : rows.reduce((sum, row) => sum + row.cost, 0);
+  const profit = cost === null ? null : revenue - cost;
+  const margin = profit === null || revenue === 0 ? null : (profit / revenue) * 100;
+  const units = rows.reduce((sum, row) => sum + row.units, 0);
+
+  reportRevenueValue.textContent = formatCurrency(revenue);
+  reportCostValue.textContent = cost === null ? "HPP belum lengkap" : formatCurrency(cost);
+  reportProfitValue.textContent = profit === null ? "HPP belum lengkap" : formatCurrency(profit);
+  reportMarginValue.textContent = margin === null ? "-" : `${formatNumber(margin)}%`;
+  reportUnitsValue.textContent = `${units} pcs`;
+  reportTransactionsValue.textContent = String(rows.length);
+
+  reportFilterMessage.textContent = error || (hasMissingCost
+    ? "Lengkapi Harga Pokok (HPP) obat agar laba dan margin dapat dihitung."
+    : "");
+  reportFilterMessage.classList.toggle("error", Boolean(error));
+
+  renderMonthlySales(rows);
+  renderSalesHistory(rows);
+}
+
+function formatDateInput(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function updateReportPeriodButtons() {
+  reportPeriodButtons.forEach((button) => {
+    button.classList.toggle("active", button.dataset.reportPeriod === selectedReportPeriod);
+  });
+}
+
+function applyReportPeriod(period) {
+  selectedReportPeriod = period;
+  const today = new Date();
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const end = new Date(start);
+
+  if (period === "daily") {
+    reportStartDate.value = formatDateInput(start);
+    reportEndDate.value = formatDateInput(end);
+  } else if (period === "weekly") {
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+    end.setTime(start.getTime());
+    end.setDate(end.getDate() + 6);
+    reportStartDate.value = formatDateInput(start);
+    reportEndDate.value = formatDateInput(end);
+  } else if (period === "monthly") {
+    reportStartDate.value = formatDateInput(new Date(today.getFullYear(), today.getMonth(), 1));
+    reportEndDate.value = formatDateInput(new Date(today.getFullYear(), today.getMonth() + 1, 0));
+  } else if (period === "yearly") {
+    reportStartDate.value = formatDateInput(new Date(today.getFullYear(), 0, 1));
+    reportEndDate.value = formatDateInput(new Date(today.getFullYear(), 11, 31));
+  } else {
+    reportStartDate.value = "";
+    reportEndDate.value = "";
+  }
+
+  updateReportPeriodButtons();
+  renderReportDashboard();
+}
+
+function exportReportToExcel() {
+  const { rows, error } = getFilteredReportSales();
+  if (error) {
+    renderReportDashboard();
+    return;
+  }
+
+  const csvRows = [[
+    "Tanggal",
+    "ID Transaksi",
+    "Pelanggan",
+    "Kategori",
+    "Nama Obat",
+    "Jumlah",
+    "Pendapatan",
+    "HPP",
+    "Laba Kotor",
+  ]];
+
+  rows.forEach(({ sale, date, items }) => {
+    items.forEach((item) => {
+      csvRows.push([
+        date,
+        sale.id || "",
+        sale.customer || "Umum",
+        item.category,
+        item.name,
+        item.quantity,
+        item.revenue,
+        item.cost ?? "",
+        item.cost === null ? "" : item.revenue - item.cost,
+      ]);
+    });
+  });
+
+  const escapeCsvValue = (value) => {
+    const text = String(value ?? "");
+    const safeText = typeof value === "string" && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    return `"${safeText.replace(/"/g, '""')}"`;
+  };
+  const csv = `\uFEFF${csvRows.map((row) => row.map(escapeCsvValue).join(",")).join("\r\n")}`;
+  const file = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `laporan-apotek-${formatDateInput(new Date())}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function getCustomerFilteredProducts() {
@@ -681,8 +882,10 @@ function finalizeCustomerCheckout() {
     if (!medicine) return null;
     return {
       name: medicine.name,
+      category: medicine.category,
       qty: item.qty,
       unitPrice: medicine.price,
+      unitCost: hasValidCost(medicine.costPrice) ? Number(medicine.costPrice) : null,
       expiry: medicine.expiry,
       subtotal: item.qty * medicine.price,
     };
@@ -1136,6 +1339,7 @@ function openModal(mode, item = null) {
   formFields.category.value = item.category;
   formFields.entryDate.value = item.entryDate || "";
   formFields.stock.value = item.stock;
+  formFields.costPrice.value = hasValidCost(item.costPrice) ? item.costPrice : "";
   formFields.price.value = item.price;
   formFields.expiry.value = item.expiry;
   formFields.status.value = item.status;
@@ -1197,12 +1401,17 @@ function handleSaveMedicine(event) {
     category: formFields.category.value,
     entryDate: formFields.entryDate.value,
     stock: Number(formFields.stock.value) || 0,
+    costPrice: Number(formFields.costPrice.value),
     price: Number(formFields.price.value) || 0,
     expiry: formFields.expiry.value,
     status: formFields.status.value,
   };
 
   if (!payload.name || !payload.entryDate || !payload.expiry) return;
+  if (!hasValidCost(formFields.costPrice.value)) {
+    alert("Harga Pokok (HPP) wajib diisi untuk menghitung laba.");
+    return;
+  }
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -1267,7 +1476,7 @@ function handleRestock() {
 
   medicine.stock += qty;
   medicine.status = recalcStatus(medicine.stock);
-  addInventoryLog("in", medicine.name, qty, "Restok barang dari supplier");
+  addInventoryLog("in", medicine.name, qty, "Penambahan stok");
   saveState(STORAGE_KEYS.medicines, medicines);
   renderAll();
 }
@@ -1347,11 +1556,14 @@ function handleSaleSubmit(event) {
   });
 
   const items = validEntries.map((entry) => {
+    const medicine = medicines.find((item) => item.id === entry.id);
     const subtotal = Number(entry.qty) * Number(entry.price);
     return {
       name: entry.name,
+      category: medicine?.category || "",
       qty: Number(entry.qty),
       unitPrice: Number(entry.price),
+      unitCost: hasValidCost(medicine?.costPrice) ? Number(medicine.costPrice) : null,
       expiry: entry.expiry,
       subtotal,
     };
@@ -1397,25 +1609,6 @@ function handleSaleSubmit(event) {
   }
 }
 
-function handleSupplierSubmit(event) {
-  event.preventDefault();
-
-  const supplier = {
-    id: Date.now(),
-    name: document.getElementById("supplierName").value.trim(),
-    contact: document.getElementById("supplierContact").value.trim(),
-    address: document.getElementById("supplierAddress").value.trim(),
-    status: "Aktif",
-  };
-
-  if (!supplier.name || !supplier.contact || !supplier.address) return;
-
-  suppliers.unshift(supplier);
-  saveState(STORAGE_KEYS.suppliers, suppliers);
-  supplierForm.reset();
-  renderSuppliers();
-}
-
 function handleTableClick(event) {
   const actionEl = event.target.closest("[data-action]");
   if (!actionEl) return;
@@ -1455,7 +1648,15 @@ function handleTableClick(event) {
       shippingMethod: "Offline",
       paymentMethod: "Cash",
       deliveryAddress: "Pembelian langsung di toko",
-      items: [{ name: medicine.name, qty, unitPrice: medicine.price, expiry: medicine.expiry, subtotal: medicine.price * qty }],
+      items: [{
+        name: medicine.name,
+        category: medicine.category,
+        qty,
+        unitPrice: medicine.price,
+        unitCost: hasValidCost(medicine.costPrice) ? Number(medicine.costPrice) : null,
+        expiry: medicine.expiry,
+        subtotal: medicine.price * qty,
+      }],
       status: "Sudah Dibayar",
       paymentStatus: "Lunas",
       deliveryStatus: "Selesai",
@@ -1489,9 +1690,7 @@ function renderAll() {
   renderLowStock();
   renderInventoryTable();
   renderInventoryLogs();
-  renderSuppliers();
-  renderSalesHistory();
-  renderMonthlySales();
+  renderReportDashboard();
   renderSalesProducts();
   renderSaleOptions();
   renderAdminCart();
@@ -1500,6 +1699,27 @@ function renderAll() {
   renderCustomerPurchaseHistory();
   renderReceipts();
 }
+
+reportPeriodButtons.forEach((button) => {
+  button.addEventListener("click", () => applyReportPeriod(button.dataset.reportPeriod));
+});
+
+[reportStartDate, reportEndDate].forEach((input) => {
+  input.addEventListener("change", () => {
+    selectedReportPeriod = "custom";
+    updateReportPeriodButtons();
+    renderReportDashboard();
+  });
+});
+
+reportCategoryFilter.addEventListener("change", renderReportDashboard);
+resetReportFiltersBtn.addEventListener("click", () => {
+  reportCategoryFilter.value = "all";
+  applyReportPeriod("all");
+});
+printReportBtn.addEventListener("click", () => window.print());
+exportPdfBtn.addEventListener("click", () => window.print());
+exportExcelBtn.addEventListener("click", exportReportToExcel);
 
 navButtons.forEach((button) => {
   button.addEventListener("click", () => showView(button.dataset.view));
@@ -1640,7 +1860,6 @@ document.querySelectorAll('input[name="shippingMethod"]').forEach((input) => {
   input.addEventListener("change", updateCheckoutSummary);
 });
 saleForm.addEventListener("submit", handleSaleSubmit);
-supplierForm.addEventListener("submit", handleSupplierSubmit);
 medicineModal.addEventListener("click", (event) => {
   if (event.target.dataset.close === "true") {
     closeModal();
