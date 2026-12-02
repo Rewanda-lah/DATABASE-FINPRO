@@ -56,6 +56,7 @@ const inventoryLogTableBody = document.getElementById("inventoryLogTableBody");
 const lowStockList = document.getElementById("lowStockList");
 const supplierTableBody = document.getElementById("supplierTableBody");
 const salesHistoryBody = document.getElementById("salesHistoryBody");
+const monthlySalesBody = document.getElementById("monthlySalesBody");
 const reportSummaryList = document.getElementById("reportSummaryList");
 const addMedicineBtn = document.getElementById("addMedicineBtn");
 const restockBtn = document.getElementById("restockBtn");
@@ -343,6 +344,43 @@ function renderSalesHistory() {
       `
     )
     .join("");
+}
+
+function renderMonthlySales() {
+  const monthlySales = new Map();
+
+  transactions.forEach((sale) => {
+    const saleDate = new Date(`${sale.date}T00:00:00`);
+    const total = Number(sale.total);
+    if (Number.isNaN(saleDate.getTime()) || !Number.isFinite(total)) return;
+
+    const period = `${saleDate.getFullYear()}-${String(saleDate.getMonth() + 1).padStart(2, "0")}`;
+    const summary = monthlySales.get(period) || { count: 0, total: 0 };
+    summary.count += 1;
+    summary.total += total;
+    monthlySales.set(period, summary);
+  });
+
+  monthlySalesBody.innerHTML =
+    Array.from(monthlySales.entries())
+      .sort(([firstPeriod], [secondPeriod]) => secondPeriod.localeCompare(firstPeriod))
+      .map(([period, summary]) => {
+        const [year, month] = period.split("-").map(Number);
+        const monthLabel = new Intl.DateTimeFormat("id-ID", {
+          month: "long",
+          year: "numeric",
+        }).format(new Date(year, month - 1, 1));
+
+        return `
+          <tr>
+            <td>${monthLabel}</td>
+            <td>${summary.count}</td>
+            <td>${formatCurrency(summary.total)}</td>
+            <td>${formatCurrency(summary.total / summary.count)}</td>
+          </tr>
+        `;
+      })
+      .join("") || '<tr><td colspan="4" class="empty-state">Belum ada data penjualan.</td></tr>';
 }
 
 function getCustomerFilteredProducts() {
@@ -1453,6 +1491,7 @@ function renderAll() {
   renderInventoryLogs();
   renderSuppliers();
   renderSalesHistory();
+  renderMonthlySales();
   renderSalesProducts();
   renderSaleOptions();
   renderAdminCart();

@@ -97,6 +97,16 @@ CREATE TABLE penjualan (
     FOREIGN KEY (id_karyawan)  REFERENCES karyawan(id_karyawan)
 );
 
+CREATE TABLE detail_penjualan (
+    id_detail_penjualan CHAR(5)       NOT NULL,
+    id_penjualan        CHAR(4)       NOT NULL,
+    id_batch            CHAR(4)       NOT NULL,
+    jumlah              INT           NOT NULL CHECK (jumlah > 0),
+    harga_satuan        DECIMAL(10,2) NOT NULL CHECK (harga_satuan >= 0),
+    PRIMARY KEY (id_detail_penjualan),
+    FOREIGN KEY (id_penjualan) REFERENCES penjualan(id_penjualan),
+    FOREIGN KEY (id_batch)     REFERENCES batch_obat(id_batch)
+);
 
 CREATE TABLE penyesuaian_stok (
     id_penyesuaian CHAR(4)      NOT NULL,
@@ -325,3 +335,12 @@ LEFT JOIN (SELECT id_batch, SUM(jumlah) AS qty
 LEFT JOIN (SELECT id_batch, SUM(jumlah) AS qty
            FROM pemusnahan_obat GROUP BY id_batch) m ON m.id_batch = b.id_batch
 ORDER BY b.id_batch;
+
+-- 9. Rekap penjualan bulanan
+SELECT DATE_FORMAT(tanggal_penjualan, '%Y-%m') AS periode,
+       COUNT(*) AS jumlah_transaksi,
+       SUM(total_penjualan) AS total_penjualan,
+       ROUND(AVG(total_penjualan), 0) AS rata_rata_transaksi
+FROM penjualan
+GROUP BY YEAR(tanggal_penjualan), MONTH(tanggal_penjualan)
+ORDER BY YEAR(tanggal_penjualan) DESC, MONTH(tanggal_penjualan) DESC;
