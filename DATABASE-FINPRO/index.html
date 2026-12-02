@@ -20,36 +20,17 @@
           </div>
         </div>
 
-        <div class="login-role-switch" role="tablist" aria-label="Pilih role login">
-          <button type="button" class="login-role-btn active" data-login-role="admin">Admin</button>
-          <button type="button" class="login-role-btn" data-login-role="customer">Customer</button>
-        </div>
-
-        <div class="login-forms">
-          <form id="adminLoginForm" class="auth-form active">
-            <label>
-              <span>Username Admin</span>
-              <input id="adminUsername" type="text" value="admin" placeholder="admin" required />
-            </label>
-            <label>
-              <span>Password</span>
-              <input id="adminPassword" type="password" value="admin123" placeholder="admin123" required />
-            </label>
-            <button type="submit" class="primary-btn full-width">Masuk Admin</button>
-          </form>
-
-          <form id="customerLoginForm" class="auth-form">
-            <label>
-              <span>Username Customer</span>
-              <input id="customerUsername" type="text" value="customer" placeholder="customer" required />
-            </label>
-            <label>
-              <span>Password</span>
-              <input id="customerPassword" type="password" value="customer123" placeholder="customer123" required />
-            </label>
-            <button type="submit" class="primary-btn full-width">Masuk Customer</button>
-          </form>
-        </div>
+        <form id="loginForm" class="auth-form">
+          <label>
+            <span>Username</span>
+            <input id="loginUsername" type="text" placeholder="Masukkan username" autocomplete="username" required />
+          </label>
+          <label>
+            <span>Password</span>
+            <input id="loginPassword" type="password" placeholder="Masukkan password" autocomplete="current-password" required />
+          </label>
+          <button type="submit" class="primary-btn full-width">Login</button>
+        </form>
 
         <div id="authMessage" class="auth-message" aria-live="polite"></div>
       </div>

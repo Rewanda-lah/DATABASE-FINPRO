@@ -100,11 +100,9 @@ const cancelCheckoutBtn = document.getElementById("cancelCheckoutBtn");
 const confirmCheckoutBtn = document.getElementById("confirmCheckoutBtn");
 const navButtons = document.querySelectorAll(".nav-item");
 const roleButtons = document.querySelectorAll(".role-btn");
-const loginRoleButtons = document.querySelectorAll(".login-role-btn");
-const loginForms = {
-  admin: document.getElementById("adminLoginForm"),
-  customer: document.getElementById("customerLoginForm"),
-};
+const loginForm = document.getElementById("loginForm");
+const loginUsername = document.getElementById("loginUsername");
+const loginPassword = document.getElementById("loginPassword");
 const loginScreen = document.getElementById("loginScreen");
 const appShell = document.getElementById("appShell");
 const authMessage = document.getElementById("authMessage");
@@ -970,44 +968,22 @@ function setRole(role) {
   showView(currentAdminView);
 }
 
-function setLoginRole(role) {
-  if (!loginRoleButtons.length) {
-    loginForms.admin.classList.add("active");
-    loginForms.customer.classList.add("active");
-    return;
-  }
-
-  loginRoleButtons.forEach((button) => {
-    button.classList.toggle("active", button.dataset.loginRole === role);
-  });
-
-  loginForms.admin.classList.toggle("active", role === "admin");
-  loginForms.customer.classList.toggle("active", role === "customer");
-}
-
 function setAuthMessage(message, isError = false) {
   if (!authMessage) return;
   authMessage.textContent = message;
   authMessage.classList.toggle("error", isError);
 }
 
-function handleLoginSubmit(role, event) {
+function handleLoginSubmit(event) {
   event.preventDefault();
 
-  const usernameInput = role === "admin" ? document.getElementById("adminUsername") : document.getElementById("customerUsername");
-  const passwordInput = role === "admin" ? document.getElementById("adminPassword") : document.getElementById("customerPassword");
+  const username = loginUsername.value.trim();
+  const password = loginPassword.value.trim();
+  const role = username === "admin" || username === "customer" ? username : "";
+  const expectedPassword = role === "admin" ? "admin123" : "customer123";
 
-  const username = usernameInput.value.trim();
-  const password = passwordInput.value.trim();
-
-  const validCredentials = {
-    admin: { username: "admin", password: "admin123" },
-    customer: { username: "customer", password: "customer123" },
-  };
-
-  const credentials = validCredentials[role];
-  if (!credentials || username !== credentials.username || password !== credentials.password) {
-    setAuthMessage(`Login ${role} gagal. Username atau password salah.`, true);
+  if (!role || password !== expectedPassword) {
+    setAuthMessage("Username atau password salah.", true);
     return;
   }
 
@@ -1047,12 +1023,10 @@ function handleLogout() {
   localStorage.removeItem(STORAGE_KEYS.auth);
   currentRole = "admin";
   setRole("admin");
-  setLoginRole("admin");
   loginScreen.classList.remove("hidden");
   appShell.classList.add("hidden");
   setAuthMessage("Silakan login kembali untuk masuk ke sistem.");
-  loginForms.admin.reset();
-  loginForms.customer.reset();
+  loginForm.reset();
 }
 
 function restoreAuthSession() {
@@ -1073,7 +1047,6 @@ function restoreAuthSession() {
       customerPortalName.value = "Customer";
     }
     setRole(role);
-    setLoginRole(role);
     appShell.classList.remove("hidden");
     loginScreen.classList.add("hidden");
     showView(role === "customer" ? "customer" : currentAdminView);
@@ -1497,12 +1470,7 @@ roleButtons.forEach((button) => {
   button.addEventListener("click", () => setRole(button.dataset.role));
 });
 
-loginRoleButtons.forEach((button) => {
-  button.addEventListener("click", () => setLoginRole(button.dataset.loginRole));
-});
-
-loginForms.admin.addEventListener("submit", (event) => handleLoginSubmit("admin", event));
-loginForms.customer.addEventListener("submit", (event) => handleLoginSubmit("customer", event));
+loginForm.addEventListener("submit", handleLoginSubmit);
 if (logoutBtn) {
   logoutBtn.addEventListener("click", handleLogout);
 }
@@ -1651,6 +1619,5 @@ printReceiptBtn.addEventListener("click", () => {
 });
 
 document.body.dataset.role = currentRole;
-setLoginRole("admin");
 renderAll();
 restoreAuthSession();

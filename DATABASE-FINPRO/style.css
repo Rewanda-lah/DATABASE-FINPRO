@@ -101,50 +101,14 @@ button {
   font-weight: 700;
 }
 
-.login-role-switch {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0;
-  background: #edf2f1;
-  border-radius: 18px;
-  padding: 6px;
-  margin-bottom: 18px;
-  border: 1px solid rgba(23, 49, 60, 0.06);
-}
-
-.login-role-btn {
-  border: none;
-  background: transparent;
-  border-radius: 14px;
-  padding: 0.95rem 1rem;
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: #5a6771;
-  transition: all 0.2s ease;
-}
-
-.login-role-btn.active {
-  background: linear-gradient(135deg, #1ea7a1, #46b7b0);
-  color: white;
-  box-shadow: 0 10px 18px rgba(30, 167, 161, 0.28);
-}
-
-.login-forms {
-  position: relative;
-}
-
 .auth-form {
-  display: none;
+  display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
 .form-role-header {
   display: none;
-}
-
-.auth-form.active {
-  display: flex;
 }
 
 .auth-form label {
